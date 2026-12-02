@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.11.26-03';
+const APP_VER='2569.12.02-01';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -9184,6 +9184,12 @@ function purchaseSummary(c){
   [...prods.values()].forEach(g=>{
     /* เรียงเลขที่ให้ต่อกัน: ใบเสร็จในแต่ละแถว PO เรียงตามเลขที่ · แถว PO วันเดียวกันเรียงตามเลขใบเสร็จใบแรกของแถว (ยังไม่ส่งไว้ท้าย) */
     const noCmp=(a,b)=>String(a||'').localeCompare(String(b||''),'en',{numeric:true});
+    /* PO เลขเดียวกันหลายแถว (แบ่งส่งหลายงวด) → รวมเป็นหัวเดียว ยอดสั่งรวม ใบเสร็จของ PO นั้นเรียงอยู่ใต้หัวเดียวกัน */
+    {const byNo=new Map(),keep=[];
+      g.lines.forEach(l=>{if(l.free){keep.push(l);return;}const k=l.no+'|'+l.unit;const m=byNo.get(k);
+        if(!m){const c=Object.assign({},l,{dels:l.dels.slice()});byNo.set(k,c);keep.push(c);return;}
+        m.order+=l.order;m.dels.push(...l.dels);if(m.price!==l.price)m.price=0;if(l.date&&(!m.date||l.date<m.date))m.date=l.date;});
+      g.lines=keep;}
     g.lines.forEach(l=>l.dels.sort((a,b)=>noCmp(a.no,b.no)||String(a.date).localeCompare(String(b.date))));
     const firstNo=l=>l.dels.length?l.dels[0].no:'￿';
     g.lines.sort((a,b)=>(a.free?1:0)-(b.free?1:0)||String(a.date).localeCompare(String(b.date))||noCmp(firstNo(a),firstNo(b))||noCmp(a.no,b.no));
