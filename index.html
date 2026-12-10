@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-10';
+const APP_VER='2569.12.10-11';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -1824,7 +1824,7 @@ function creditSheets(d){
 
     <div class="hd">3) รายชื่อบุคคลที่ติดต่อกับบริษัท</div>
     ${d.contacts.map((c,i)=>`<div class="ln" style="padding-left:16px;overflow:visible;position:relative">${i+1}. <span style="display:inline-block;width:150px">${esc(c.role==='อื่น ๆ (โปรดระบุตำแหน่ง)'?(c.pos||'อื่น ๆ'):c.role)}</span>
-      ชื่อ ${dots(c.name,210)} ลายเซ็นต์ <span class="dt" style="width:150px;height:7mm;line-height:7mm;vertical-align:bottom">${c.sig?`<img src="${imgSrc(c.sig)}" style="max-height:6.5mm;max-width:96%;vertical-align:bottom">`:''}</span></div>`).join('')}
+      ชื่อ ${dots(c.name,320)}</div>`).join('')}
 
     <div class="hd">4) เอกสารเกี่ยวกับบริษัท (กรุณาเซ็นชื่อรับรองและประทับตราในเอกสารทุกรายการ)</div>
     ${CREDIT_DOCS.map((t,i)=>`<div class="ln" style="padding-left:28px">${chk(d.docs5.includes(t))} ${i+1}. ${esc(t)}</div>`).join('')}
@@ -1845,7 +1845,7 @@ function creditSheets(d){
     <div style="margin-top:26px;display:flex;gap:20px">
       <div style="width:150px">ตราประทับ (ถ้ามี)${d.sigs&&d.sigs.custStamp&&d.sigs.custStamp.img?`<div style="margin-top:4px"><img src="${imgSrc(d.sigs.custStamp.img)}" style="max-width:34mm;max-height:30mm;opacity:.88;mix-blend-mode:multiply;transform:rotate(-8deg)"></div>`:''}</div>
       <div style="flex:1;text-align:center">
-        <div style="margin-bottom:16px">ลงชื่อ ${dots(d.signerName,240)} ผู้มีอำนาจลงนาม</div>
+        <div style="margin-bottom:16px">ลงชื่อ <span class="dt" style="min-width:240px;height:12mm;line-height:12mm;vertical-align:bottom;position:relative">${d.sigs&&d.sigs.custAuth&&d.sigs.custAuth.img?`<img src="${imgSrc(d.sigs.custAuth.img)}" style="max-height:11.5mm;max-width:96%;vertical-align:bottom">`:''}</span> ผู้มีอำนาจลงนาม</div>
         <div style="margin-bottom:14px">( ${dots(d.signerName,230)} )</div>
         <div>ตำแหน่ง ${dots(d.signerPosition,240)}</div>
       </div></div>
@@ -2980,33 +2980,26 @@ function customerSignView(row,id){
   ov.append(box2);
 
   const contacts=(d.contacts&&d.contacts.length?d.contacts:CONTACT_ROLES.map(r=>({role:r,name:'',pos:''})));
+  const OTHER='อื่น ๆ (โปรดระบุตำแหน่ง)';
+  const preC=Array.isArray(pre.contacts)?pre.contacts:null;
   const box=el(`<div style="max-width:210mm;margin:18px auto 0;background:#fff;border-radius:14px;padding:20px">
-    <div class="h3">ข้อ 3) รายชื่อบุคคลที่ติดต่อกับบริษัท</div></div>`);
-  const pads=[];
-  contacts.forEach((c,i)=>{
-    const cur=(row.sigs||{})[CUST_ROLE_KEY(i)];
-    const label=c.role==='อื่น ๆ (โปรดระบุตำแหน่ง)'?'อื่น ๆ':c.role;
-    const w=el(`<div style="border:1px solid var(--bd2);border-radius:12px;padding:14px;margin-top:14px">
-      <div style="font-size:14.5px;font-weight:600;margin-bottom:10px">${i+1}. ${esc(label)}</div>
-      <div class="grid g2" style="gap:12px">
-        <div class="field"><label>ชื่อ-นามสกุล</label><input class="cn" value="${esc((cur&&cur.name)||c.name||'')}"></div>
-        ${c.role==='อื่น ๆ (โปรดระบุตำแหน่ง)'?`<div class="field"><label>ระบุตำแหน่ง</label><input class="cp" value="${esc(c.pos||'')}"></div>`:'<div></div>'}
-      </div></div>`);
-    if(cur&&cur.img){
-      w.append(el(`<div style="border:1px solid var(--bd);border-radius:10px;padding:10px;text-align:center;background:#f8fafc">
-        <img src="${imgSrc(cur.img)}" style="max-height:60px">
-        <div class="tiny" style="margin-top:6px;color:#15803d">เซ็นแล้ว — ส่งใหม่จะไม่ทับของเดิม</div></div>`));
-      pads.push({done:true,el:w});
-    }else{
-      const p=signaturePad();
-      w.append(p.el);
-      const clr=el('<button class="btn gh sm" style="margin-top:8px">ล้างลายเซ็น</button>');
-      clr.onclick=()=>p.clear();
-      w.append(clr);
-      pads.push({pad:p,el:w,done:false});
-    }
-    box.append(w);
-  });
+    <div class="h3">ข้อ 3) รายชื่อบุคคลที่ติดต่อกับบริษัท</div><div class="tiny">กรอกชื่อผู้ติดต่อ (ไม่ต้องเซ็น)</div></div>`);
+  const cbox=el('<div style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div>');
+  contacts.forEach((c,i)=>{const p=(preC&&preC[i])||c;
+    cbox.append(el(`<div class="grid g2" style="gap:10px;align-items:end"><div class="field"><label>${i+1}. ${esc(c.role===OTHER?(p.pos||c.pos||'อื่น ๆ'):c.role)}</label>
+      <input class="cn" data-i="${i}" placeholder="ชื่อ-นามสกุล" value="${esc(p.name||'')}"></div>
+      ${c.role===OTHER?`<div class="field"><label>ระบุตำแหน่ง</label><input class="cpz" data-i="${i}" value="${esc(p.pos||c.pos||'')}"></div>`:'<div></div>'}</div>`));});
+  box.append(cbox);
+  /* ผู้มีอำนาจลงนาม: ช่องเซ็นเดียวของฝั่งลูกค้า */
+  const auth=(row.sigs||{}).custAuth;let apad=null;
+  const abx=el(`<div style="border:1px solid var(--bd2);border-radius:12px;padding:14px;margin-top:16px">
+    <div style="font-size:14.5px;font-weight:600;margin-bottom:10px">ลงชื่อ ผู้มีอำนาจลงนาม</div>
+    <div class="grid g2" style="gap:12px"><div class="field"><label>ชื่อ-นามสกุล</label><input id="aN" value="${esc((auth&&auth.name)||d.signerName||'')}"></div>
+      <div class="field"><label>ตำแหน่ง</label><input id="aP" value="${esc(d.signerPosition||'')}"></div></div></div>`);
+  if(auth&&auth.img){abx.append(el(`<div style="border:1px solid var(--bd);border-radius:10px;padding:10px;text-align:center;background:#f8fafc;margin-top:10px">
+      <img src="${imgSrc(auth.img)}" style="max-height:60px"><div class="tiny" style="margin-top:6px;color:#15803d">เซ็นแล้ว</div></div>`));}
+  else{apad=signaturePad();abx.append(apad.el);const clr=el('<button class="btn gh sm" style="margin-top:8px">ล้างลายเซ็น</button>');clr.onclick=()=>apad.clear();abx.append(clr);}
+  box.append(abx);
   /* ตราประทับ: ลูกค้าอัปโหลดโลโก้/ตราบริษัท ไปแสดงในช่อง "ตราประทับ" ของเอกสาร */
   const stCur=(row.sigs||{}).custStamp;let stamp=null;
   const sbx=el(`<div style="border:1px solid var(--bd2);border-radius:12px;padding:14px;margin-top:14px">
@@ -3031,30 +3024,25 @@ function customerSignView(row,id){
 
   bOk.onclick=async()=>{
     const jobs=[];
-    pads.forEach((p,i)=>{
-      if(p.done)return;
-      const name=p.el.querySelector('.cn').value.trim();
-      const img=p.pad.data();
-      if(!name&&!img)return;
-      if(!img){toast('ตำแหน่งที่ '+(i+1)+' กรอกชื่อแล้ว กรุณาเซ็นชื่อด้วย');jobs.length=0;jobs.push(null);return;}
-      const posEl=p.el.querySelector('.cp');
-      jobs.push({i,name,img,pos:posEl?posEl.value.trim():''});
-    });
-    if(jobs.length&&jobs[0]===null)return;
+    const aImg=apad?apad.data():null,aName=abx.querySelector('#aN').value.trim(),aPos=abx.querySelector('#aP').value.trim();
+    if(aImg&&!aName){toast('กรุณากรอกชื่อผู้มีอำนาจลงนาม');return;}
+    if(aImg)jobs.push({name:aName,img:aImg,pos:aPos});
+    const cl=contacts.map((c,i)=>({role:c.role,name:(cbox.querySelector('.cn[data-i="'+i+'"]')||{value:''}).value.trim(),
+      pos:c.role===OTHER?((cbox.querySelector('.cpz[data-i="'+i+'"]')||{value:''}).value.trim()):''}));
     const sec2={products:[...box2.querySelectorAll('.opt.on')].map(x=>x.dataset.v),
       qtyKg:+box2.querySelector('#qKg').value||0,
       qtyRoll:+box2.querySelector('#qRoll').value||0,
-      qtyPcs:+box2.querySelector('#qPcs').value||0};
-    const hasSec2=sec2.products.length||sec2.qtyKg||sec2.qtyRoll||sec2.qtyPcs;
+      qtyPcs:+box2.querySelector('#qPcs').value||0,
+      contacts:cl,signerName:aName,signerPosition:aPos};
+    const hasSec2=sec2.products.length||sec2.qtyKg||sec2.qtyRoll||sec2.qtyPcs||cl.some(x=>x.name)||aName;
     if(!jobs.length&&!hasSec2&&!stamp){toast('ยังไม่ได้กรอกข้อมูล');return;}
     bOk.disabled=true;bOk.textContent='กำลังบันทึก…';
     try{
       for(const j of jobs){
-        const res=await sbRpc('add_doc_signature',{p_id:id,p_role:CUST_ROLE_KEY(j.i),p_name:j.name,
-          p_sig:j.img,p_ok:true,p_note:j.pos||null,p_roles_required:rolesOf('credit').map(r=>r[0])});
-        /* เช็กว่าลายเซ็นเข้าจริง (ฐานข้อมูลไม่บันทึกให้ถ้าเอกสารถูกตีกลับ หรือช่องนี้มีคนเซ็นแล้ว) */
+        const res=await sbRpc('add_doc_signature',{p_id:id,p_role:'custAuth',p_name:j.name,
+          p_sig:j.img,p_ok:true,p_note:JSON.stringify({pos:j.pos}),p_roles_required:rolesOf('credit').map(r=>r[0])});
         if(res&&res.status==='rejected')throw new Error('เอกสารนี้ถูกตีกลับแล้ว ลายเซ็นยังไม่ถูกบันทึก — แจ้งฝ่ายขาย');
-        if(!(res&&res.sigs&&res.sigs[CUST_ROLE_KEY(j.i)]))throw new Error('ฐานข้อมูลยังไม่ได้รับลายเซ็นของ '+(j.name||'ตำแหน่งที่ '+(j.i+1)));
+        if(!(res&&res.sigs&&res.sigs.custAuth))throw new Error('ฐานข้อมูลยังไม่ได้รับลายเซ็นของ '+j.name);
       }
       if(stamp){
         const r3=await sbRpc('add_doc_signature',{p_id:id,p_role:'custStamp',p_name:'ตราประทับลูกค้า',
@@ -3074,7 +3062,7 @@ function customerSignView(row,id){
       signResultScreen({tone:'ok',title:'เซ็นเรียบร้อยแล้ว',
         sub:'ส่งกลับให้ฝ่ายขายเรียบร้อย'+(jobs.length?' · เซ็นแล้ว '+jobs.length+' ท่าน':''),
         time:hhmm(now),dateText:thaiFullDate(now),
-        name:jobs.map(j=>j.name).join(' · '),role:'ผู้ติดต่อฝั่งลูกค้า',
+        name:aName||'',role:'ผู้มีอำนาจลงนาม (ลูกค้า)',
         line3:'ใบขอเครดิต '+d.no+' · '+d.customer,
         save:{label:saveLabel(sheets.length),fn:()=>saveSignedLinkFile(id,cBase,'credit')}});
     }catch(e){bOk.disabled=false;bOk.textContent='บันทึกและส่งกลับ';signSaveError(e);}
@@ -3328,7 +3316,9 @@ function applyCreditSigs(no,sigs,status,silent,type){
         if(Array.isArray(o.products)&&o.products.length)d.products=o.products.map(x=>String(x).slice(0,80));
         if(o.qtyKg)d.qtyKg=+o.qtyKg||0;
         if(o.qtyRoll)d.qtyRoll=+o.qtyRoll||0;
-        if(o.qtyPcs)d.qtyPcs=+o.qtyPcs||0;}
+        if(o.qtyPcs)d.qtyPcs=+o.qtyPcs||0;
+        if(Array.isArray(o.contacts)&&o.contacts.some(x=>x&&x.name))d.contacts=o.contacts.map(x=>({role:String(x.role||''),name:String(x.name||'').slice(0,80),pos:String(x.pos||'').slice(0,80)}));
+        if(o.signerName)d.signerName=String(o.signerName).slice(0,80);if(o.signerPosition)d.signerPosition=String(o.signerPosition).slice(0,80);}
     }catch(e){}
   }
   /* ใบขอเครดิต: ลายเซ็นฝั่งลูกค้า (ข้อ 3) กลับเข้าไปอยู่ในรายชื่อผู้ติดต่อ */
@@ -7971,6 +7961,7 @@ function creditLimitOf(d){
   return null;
 }
 function ensureCredit(d){
+  {const a=d.sigs&&d.sigs.custAuth;if(a&&a.img){if(a.name)d.signerName=a.name;try{const o=JSON.parse(a.note||'{}');if(o.pos)d.signerPosition=o.pos;}catch(e){}}}
   {const L=creditLimitOf(d);if(L){d.approvedAmount=L.amount;if(L.days)d.creditDays=L.days;d.limitBy=L.by;}}
   if(!d.contacts)d.contacts=CONTACT_ROLES.map(r=>({role:r,name:'',pos:''}));
   if(!d.products)d.products=[];
