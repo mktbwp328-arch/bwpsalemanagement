@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-02';
+const APP_VER='2569.12.10-03';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -4611,6 +4611,24 @@ function openForm(title,fields,values,onSubmit,opts){
         return f.type==='checks'?on:(on[0]||'');};
       ff.append(w);return;
     }
+    if(f.type==='signers'){
+      /* ผู้ลงนาม: เลือกจากรายการทีละแถว เพิ่ม/ลบแถวได้ (เก็บเป็นข้อความบรรทัดละคน) */
+      const cur=String(values[f.key]??f.def??'').split('\n').map(x=>x.trim()).filter(Boolean);
+      const opts=[...new Set([...(f.options||[]),...cur])];
+      const w=el(`<div class="field" style="grid-column:1/-1"><label>${esc(f.label)}</label>
+        <div class="sgl" style="display:flex;flex-direction:column;gap:8px"></div>
+        <button type="button" class="btn gh sm sgadd" style="margin-top:8px;align-self:flex-start">+ เพิ่มผู้ลงนาม</button></div>`);
+      const box=w.querySelector('.sgl');
+      const add=v=>{const r=el(`<div style="display:flex;gap:8px;align-items:center"><span class="tiny sgn" style="width:18px"></span>
+        <select style="flex:1;height:40px;border:1px solid var(--bd);border-radius:10px;padding:0 10px;font-family:inherit">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>
+        <button type="button" class="btn gh sm" title="ลบ">✕</button></div>`);
+        r.querySelector('button').onclick=()=>{r.remove();num_();};box.append(r);num_();};
+      const num_=()=>box.querySelectorAll('.sgn').forEach((x,i)=>x.textContent=(i+1)+'.');
+      (cur.length?cur:[opts[0]]).forEach(add);
+      w.querySelector('.sgadd').onclick=()=>add(opts.find(o=>![...box.querySelectorAll('select')].some(s=>s.value===o))||opts[0]);
+      custom[f.key]=()=>[...new Set([...box.querySelectorAll('select')].map(s=>s.value))].join('\n');
+      ff.append(w);return;
+    }
     if(f.type==='people'){
       const cur=values[f.key]||f.rolesDefault.map(r=>({role:r,name:''}));
       const w=el(`<div class="field" style="grid-column:1/-1"><label>${esc(f.label)}</label><div class="ppl"></div></div>`);
@@ -7815,8 +7833,9 @@ function memoFields(){return [
   {key:'subject',label:'เรื่อง',req:true,full:true},
   {key:'attn',label:'เรียน',req:true,full:true,ph:'เช่น กรรมการผู้จัดการ'},
   {key:'detail',label:'รายละเอียด',type:'textarea',full:true,req:true},
-  {group:'ผู้ลงนาม',sub:'พิมพ์บรรทัดละ 1 คน เรียงตามลำดับการเซ็น — เพิ่ม/ลบได้ตามต้องการ'},
-  {key:'signText',label:'ผู้ลงนาม (บรรทัดละ 1 คน)',type:'textarea',full:true,req:true,
+  {group:'ผู้ลงนาม',sub:'เลือกตำแหน่งเรียงตามลำดับการเซ็น — กด "+ เพิ่มผู้ลงนาม" หรือ ✕ เพื่อลบ'},
+  {key:'signText',label:'ผู้ลงนาม',type:'signers',full:true,req:true,
+   options:['ผู้เสนอ (ฝ่ายขาย)','หัวหน้าฝ่ายขาย','ผู้จัดการฝ่ายขาย','ผู้จัดการฝ่ายบัญชีและการเงิน','ฝ่ายวิจัยและพัฒนา','ฝ่ายผลิต','ฝ่ายวางแผน','ฝ่ายควบคุมคุณภาพ','ฝ่ายคลังสินค้า','ฝ่ายขนส่ง','ฝ่ายจัดซื้อ','ฝ่ายบุคคล','ผู้ช่วยกรรมการผู้จัดการ','กรรมการผู้จัดการ'],
    def:'ผู้เสนอ (ฝ่ายขาย)\nหัวหน้าฝ่ายขาย\nกรรมการผู้จัดการ',ph:'เช่น\nผู้เสนอ (ฝ่ายขาย)\nผู้จัดการฝ่ายบัญชี\nกรรมการผู้จัดการ'}];}
 function memoSheet(d){
   const co=DB.company||COMPANY,lg=logoSrc(),sg=d.sigs||{};
