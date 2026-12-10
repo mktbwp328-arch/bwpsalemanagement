@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-09';
+const APP_VER='2569.12.10-10';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -3196,7 +3196,7 @@ function creditSignView(row,id,role){
     <div class="field" style="margin-bottom:14px"><label>ชื่อผู้เซ็น</label><input id="an" placeholder="ชื่อ-นามสกุล"></div>
     ${needAmt?`<div class="grid g2" style="gap:12px;margin-bottom:14px">
       <div class="field"><label>วงเงินอนุมัติ (บาท) <span class="rq">*</span></label><input id="amt" type="number" inputmode="decimal" value="${esc(d.approvedAmount||'')}"></div>
-      <div class="field"><label>เครดิต (วัน)</label><input id="cdays" type="number" inputmode="numeric" value="${esc(d.creditDays||30)}"></div></div>`:''}
+      <div class="field"><label>เครดิต (วัน) <span class="rq">*</span></label><input id="cdays" type="number" inputmode="numeric" value="${esc(d.creditDays||'')}"></div></div>`:''}
     ${isRD?`<div class="field" style="margin-bottom:14px">
         <label>ผลการพิจารณา <span class="rq">*</span></label>
         <div class="optrow" id="can">${CAN.map(o=>`<button type="button" class="opt" data-v="${esc(o)}"><span class="bx"></span>${esc(o)}</button>`).join('')}</div></div>
@@ -3240,7 +3240,7 @@ function creditSignView(row,id,role){
     const rd=isRD?rdData():null;
     if(ok&&isRD&&!rd.canMake){toast('กรุณาเลือกก่อนว่าสามารถจัดทำผลิตภัณฑ์ได้หรือไม่');return;}
     const amt=needAmt?{amount:+box.querySelector('#amt').value||0,days:+box.querySelector('#cdays').value||0}:null;
-    if(ok&&role==='salesMgr'&&needAmt&&!amt.amount){toast('กรุณาระบุวงเงินอนุมัติ');return;}
+    if(ok&&role==='salesMgr'&&needAmt&&(!amt.amount||!amt.days)){toast('กรุณาระบุวงเงินอนุมัติและเครดิต (วัน)');return;}
     bOk.disabled=bNo.disabled=true;bOk.textContent='กำลังบันทึก…';
     try{
       const res=await sbRpc('add_doc_signature',{p_id:id,p_role:role,
@@ -7840,8 +7840,7 @@ function creditFields(){return [
   {key:'transferDay',label:'โอนเงินทุกวันที่'},{key:'transferBank',label:'ผ่านธนาคาร'},
   {key:'otherPay',label:'อื่น ๆ',full:true},
   {key:'signerName',label:'ผู้มีอำนาจลงนาม (ชื่อ)'},{key:'signerPosition',label:'ตำแหน่ง'},
-  {group:'ส่วนของบริษัท BWP',sub:'กรอกหลังพิจารณา — ลายเซ็น 4 ท่านส่งลิงก์ให้เซ็นทีหลังได้'},
-  {key:'creditDays',label:'เครดิต (วัน)',type:'number',def:30},
+  {group:'ส่วนของบริษัท BWP',sub:'วงเงินอนุมัติและเครดิต (วัน) ผู้จัดการฝ่ายขายระบุตอนเซ็น (ถ้าไม่ระบุ กรรมการผู้จัดการ/ประธานกรรมการระบุแทน)'},
   {key:'note',label:'บันทึกภายใน',type:'textarea',full:true}];}
 /* ---------- ใบขอตัวอย่าง (FQP-RD-01:03 REV.01) ---------- */
 const SAMPLE_KINDS=['สินค้าใหม่','แก้ไขผลิตภัณฑ์เดิม','ปรับปรุงกระบวนการผลิต','เปลี่ยนแปลงวัตถุดิบ',
@@ -8341,8 +8340,8 @@ function signCard(d,onSigned){
         /* ใบขอเครดิต: ผู้จัดการฝ่ายขาย (หรือกรรมการ ถ้าผู้จัดการยังไม่ระบุ) ต้องระบุวงเงินตอนเซ็น */
         const L=d.type==='credit'?creditLimitOf(d):null;
         if(d.type==='credit'&&!s2.note&&(k==='salesMgr'||(k==='md'&&!(L&&L.by==='salesMgr')))){
-          openForm('ระบุวงเงินอนุมัติ',[{key:'amount',label:'วงเงินอนุมัติ (บาท)',type:'number',req:k==='salesMgr'},{key:'days',label:'เครดิต (วัน)',type:'number'}],
-            {amount:d.approvedAmount||'',days:d.creditDays||30},v=>{if(+v.amount>0)s2.note=JSON.stringify({amount:+v.amount,days:+v.days||0});s2.__ok=1;doSign(s2);});return;}
+          openForm('ระบุวงเงินอนุมัติ',[{key:'amount',label:'วงเงินอนุมัติ (บาท)',type:'number',req:k==='salesMgr'},{key:'days',label:'เครดิต (วัน)',type:'number',req:k==='salesMgr'}],
+            {amount:d.approvedAmount||'',days:d.creditDays||''},v=>{if(+v.amount>0)s2.note=JSON.stringify({amount:+v.amount,days:+v.days||0});s2.__ok=1;doSign(s2);});return;}
         doSign(s2);});
       const doSign=s2=>{delete s2.__ok;
         d.sigs=d.sigs||{};d.sigs[k]=s2;sigDelClear(d,k);
