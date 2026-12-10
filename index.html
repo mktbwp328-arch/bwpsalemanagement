@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-07';
+const APP_VER='2569.12.10-08';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -1843,7 +1843,7 @@ function creditSheets(d){
     <div class="ln" style="margin-top:10px">** หมายเหตุ : ลูกค้าต่างจังหวัด ทางบริษัทฯ ขอความกรุณาให้ท่านชำระเงินโดยการโอนเงินผ่านทางธนาคาร</div>
 
     <div style="margin-top:26px;display:flex;gap:20px">
-      <div style="width:150px">ตราประทับ (ถ้ามี)</div>
+      <div style="width:150px">ตราประทับ (ถ้ามี)${d.sigs&&d.sigs.custStamp&&d.sigs.custStamp.img?`<div style="margin-top:4px"><img src="${imgSrc(d.sigs.custStamp.img)}" style="max-width:34mm;max-height:30mm;opacity:.88;mix-blend-mode:multiply;transform:rotate(-8deg)"></div>`:''}</div>
       <div style="flex:1;text-align:center">
         <div style="margin-bottom:16px">ลงชื่อ ${dots(d.signerName,240)} ผู้มีอำนาจลงนาม</div>
         <div style="margin-bottom:14px">( ${dots(d.signerName,230)} )</div>
@@ -2721,7 +2721,7 @@ function pasteCodeModal(){
 }
 /* ================= ใบขอเครดิต: เซ็น 4 ลายเซ็น ================= */
 const roleName=(k,t)=>(rolesOf(t||'credit').find(r=>r[0]===k)||[,k])[1];
-const ensureByType=d=>d.type==='memo'?(d.sigs=d.sigs||{},d):d.type==='sample'?ensureSample(d):d.type==='requirement'?ensureReq(d)
+const ensureByType=d=>d.type==='memo'?(d.sigs=d.sigs||{},d.status=d.status||'ร่าง',d):d.type==='sample'?ensureSample(d):d.type==='requirement'?ensureReq(d)
   :d.type==='newcust'?ensureNewCust(d)
   :d.type==='receipt'?(d.sigs=d.sigs||{},d):ensureCredit(d);
 async function shareCredit(d){
@@ -3008,6 +3008,23 @@ function customerSignView(row,id){
     }
     box.append(w);
   });
+  /* ตราประทับ: ลูกค้าอัปโหลดโลโก้/ตราบริษัท ไปแสดงในช่อง "ตราประทับ" ของเอกสาร */
+  const stCur=(row.sigs||{}).custStamp;let stamp=null;
+  const sbx=el(`<div style="border:1px solid var(--bd2);border-radius:12px;padding:14px;margin-top:14px">
+    <div style="font-size:14.5px;font-weight:600;margin-bottom:6px">ตราประทับบริษัท / โลโก้ (ถ้ามี)</div>
+    <div class="tiny" style="margin-bottom:10px">อัปโหลดรูปตราประทับหรือโลโก้บริษัท จะแสดงในช่องตราประทับของเอกสาร</div>
+    <div class="stp" style="text-align:center"></div></div>`);
+  const stp=sbx.querySelector('.stp');
+  if(stCur&&stCur.img){stp.append(el(`<div><img src="${imgSrc(stCur.img)}" style="max-height:90px"><div class="tiny" style="margin-top:6px;color:#15803d">ส่งตราประทับแล้ว</div></div>`));}
+  else{const inp=el('<input type="file" accept="image/*" style="display:none">');
+    const pv=el('<div style="margin-bottom:8px"></div>');
+    const bt=el('<button type="button" class="btn gh sm">เลือกรูปตราประทับ / โลโก้</button>');
+    bt.onclick=()=>inp.click();
+    inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;const im=await readImage(f);
+      if(!im||!im.data){toast('อ่านรูปไม่ได้');return;}stamp=im.data;
+      pv.innerHTML='';pv.append(el(`<img src="${imgSrc(stamp)}" style="max-height:90px">`));bt.textContent='เปลี่ยนรูป';};
+    stp.append(pv,bt,inp);}
+  box.append(sbx);
   const bar=el('<div style="display:flex;gap:10px;margin-top:18px"></div>');
   const bOk=el('<button class="btn" style="flex:1">บันทึกและส่งกลับ</button>');
   bar.append(bOk);box.append(bar);ov.append(box);
@@ -3030,7 +3047,7 @@ function customerSignView(row,id){
       qtyRoll:+box2.querySelector('#qRoll').value||0,
       qtyPcs:+box2.querySelector('#qPcs').value||0};
     const hasSec2=sec2.products.length||sec2.qtyKg||sec2.qtyRoll||sec2.qtyPcs;
-    if(!jobs.length&&!hasSec2){toast('ยังไม่ได้กรอกข้อมูล');return;}
+    if(!jobs.length&&!hasSec2&&!stamp){toast('ยังไม่ได้กรอกข้อมูล');return;}
     bOk.disabled=true;bOk.textContent='กำลังบันทึก…';
     try{
       for(const j of jobs){
@@ -3039,6 +3056,11 @@ function customerSignView(row,id){
         /* เช็กว่าลายเซ็นเข้าจริง (ฐานข้อมูลไม่บันทึกให้ถ้าเอกสารถูกตีกลับ หรือช่องนี้มีคนเซ็นแล้ว) */
         if(res&&res.status==='rejected')throw new Error('เอกสารนี้ถูกตีกลับแล้ว ลายเซ็นยังไม่ถูกบันทึก — แจ้งฝ่ายขาย');
         if(!(res&&res.sigs&&res.sigs[CUST_ROLE_KEY(j.i)]))throw new Error('ฐานข้อมูลยังไม่ได้รับลายเซ็นของ '+(j.name||'ตำแหน่งที่ '+(j.i+1)));
+      }
+      if(stamp){
+        const r3=await sbRpc('add_doc_signature',{p_id:id,p_role:'custStamp',p_name:'ตราประทับลูกค้า',
+          p_sig:stamp,p_ok:true,p_note:null,p_roles_required:rolesOf('credit').map(r=>r[0])});
+        if(!(r3&&r3.sigs&&r3.sigs.custStamp))throw new Error('ฐานข้อมูลยังไม่ได้รับตราประทับ — ลองกดบันทึกอีกครั้ง');
       }
       /* ข้อ 2 เก็บเป็นข้อมูลแนบ ไม่นับเป็นลายเซ็น */
       if(hasSec2){
@@ -7851,11 +7873,11 @@ function memoFields(){return [
   {group:'ข้อมูลเอกสาร'},
   {key:'no',label:'เลขที่',req:true,def:nextNo('MEMO','memo')},
   {key:'date',label:'วันที่',type:'date',def:today()},
-  {key:'status',label:'สถานะ',type:'select',options:Object.keys(DOC_ST),def:'ร่าง'},
   {group:'หัวข้อบันทึก'},
   {key:'subject',label:'เรื่อง',req:true,full:true},
   {key:'attn',label:'เรียน',req:true,full:true,ph:'เช่น กรรมการผู้จัดการ'},
   {key:'detail',label:'รายละเอียด',type:'textarea',full:true,req:true},
+  {key:'attach',type:'uploads',label:'แนบรูปประกอบ (พิมพ์ในบันทึกต่อจากรายละเอียด)',hint:'JPG, PNG · รูปจะถูกย่อขนาดอัตโนมัติ'},
   {group:'ผู้ลงนาม',sub:'เลือกเรียงตามลำดับการเซ็น — กด "+ เพิ่มผู้ลงนาม" หรือ ✕ เพื่อลบ · ไม่มีในรายการเลือก "พิมพ์เพิ่มเอง"'},
   {key:'signList',label:'ผู้ลงนาม',type:'signers',full:true,options:()=>[...new Set([...MEMO_SIGNERS,...((DB&&DB.memoSigners)||[])])],def:['เจ้าหน้าที่ฝ่ายขาย','หัวหน้าฝ่ายขาย','กรรมการผู้จัดการ']}];}
 function memoSheet(d){
@@ -8185,6 +8207,7 @@ function pgDocuments(v){
       if(MONTH_NO[S.docType]&&d.date)d.no=nextMonthNo(S.docType,d.date);   /* เลือกวันที่เดือนอื่น → เลขของเดือนนั้น */
       d.no=await reserveNo(d.no);}
     const doc=Object.assign({id:uid(),type:S.docType},d);
+    if(doc.attach){doc.photos=doc.attach.images||[];doc.files=doc.attach.files||[];delete doc.attach;}
     if(doc.type==='quotation'){ensureQuote(doc);doc.amount=qtTotal(doc);}
     if(doc.type==='credit'){ensureCredit(doc);doc.amount=doc.approvedAmount||0;}
     if(doc.type==='sample'||doc.type==='requirement'||doc.type==='memo'){ensureByType(doc);doc.amount=doc.amount||0;}
@@ -8313,7 +8336,8 @@ function formDocDetail(v,d){
   const isSample=d.type==='sample',isMemo=d.type==='memo';
   header(d.no,['เอกสารการขาย',docTypeName(d.type)]);
   backBtn('กลับ',()=>go('documents',{docOpen:null}));
-  actionBtn('แก้ไขข้อมูล','edit',()=>openForm('แก้ไข '+d.no,isMemo?memoFields():isSample?sampleFields():requirementFields(),d,o=>{
+  actionBtn('แก้ไขข้อมูล','edit',()=>openForm('แก้ไข '+d.no,isMemo?memoFields():isSample?sampleFields():requirementFields(),isMemo?Object.assign({},d,{attach:{images:d.photos||[],files:d.files||[]}}):d,o=>{
+    if(o.attach){d.photos=o.attach.images||[];d.files=o.attach.files||[];delete o.attach;}
     Object.assign(d,o);save();render();toast('บันทึกแล้ว');},{wide:true,okLabel:'บันทึกการแก้ไข'}),'btn gh');
   actionBtn('ดูตัวอย่าง / พิมพ์','print',()=>printDocSheet(d));
 
