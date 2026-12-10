@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.02-01';
+const APP_VER='2569.12.10-01';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -656,7 +656,7 @@ const PO_ST={'รอตรวจสอบ':['#fef3c7','#b45309'],'อนุม�
 const RC_ST={'รอชำระ':['#fef3c7','#b45309'],'บางส่วน':['#e0e7ff','#4338ca'],'ชำระแล้ว':['#dcfce7','#15803d'],'ยกเลิก':['#fee2e2','#b91c1c']};
 const pill=(s,m)=>{const c=m[s]||['#f1f5f9','#64748b'];return `<span class="pill" style="background:${c[0]};color:${c[1]}">${esc(s)}</span>`;};
 /* ตัวที่ 3 คือรหัสนำหน้าเลขที่เอกสารที่บริษัทใช้จริง — ใช้เหมือนกันทุกบัญชี เลขจึงเดินต่อกันทั้งทีม */
-const DOC_TYPES=[['quotation','ใบเสนอราคา','QUO'],['sample','ใบขอตัวอย่าง','RD'],['requirement','ใบข้อกำหนดของลูกค้า','DR'],['credit','ใบขอเครดิต','CRD']];
+const DOC_TYPES=[['quotation','ใบเสนอราคา','QUO'],['sample','ใบขอตัวอย่าง','RD'],['requirement','ใบข้อกำหนดของลูกค้า','DR'],['credit','ใบขอเครดิต','CRD'],['memo','บันทึกข้อความ (Memo)','MEMO']];
 const docTypeName=t=>t==='newcust'?'รายชื่อลูกค้าใหม่':(DOC_TYPES.find(x=>x[0]===t)||[,'-'])[1];
 const MN=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 
@@ -2085,6 +2085,7 @@ function sheetsFor(d){
   if(d.type==='credit')return creditSheets(d);
   if(d.type==='sample')return [sampleSheet(d)];
   if(d.type==='requirement')return [requirementSheet(d)];
+  if(d.type==='memo')return [memoSheet(d)];
   if(d.type==='receipt')return [receiptSheet(d)];
   if(d.type==='newcust')return [newCustSheet(d)];
   return quoteSheets(d);
@@ -2484,7 +2485,7 @@ function autoSignSales(doc){
     doc.sigSales=stamp;
     if(!doc.salesperson)doc.salesperson=stamp.name;
   }else{
-    if(!rolesOf(doc.type).some(r=>r[0]==='sales'))return false;
+    if(!rolesOf(doc).some(r=>r[0]==='sales'))return false;
     doc.sigs=doc.sigs||{};
     if(doc.sigs.sales)return false;
     doc.sigs.sales=stamp;
@@ -2719,7 +2720,7 @@ function pasteCodeModal(){
 }
 /* ================= ใบขอเครดิต: เซ็น 4 ลายเซ็น ================= */
 const roleName=(k,t)=>(rolesOf(t||'credit').find(r=>r[0]===k)||[,k])[1];
-const ensureByType=d=>d.type==='sample'?ensureSample(d):d.type==='requirement'?ensureReq(d)
+const ensureByType=d=>d.type==='memo'?(d.sigs=d.sigs||{},d):d.type==='sample'?ensureSample(d):d.type==='requirement'?ensureReq(d)
   :d.type==='newcust'?ensureNewCust(d)
   :d.type==='receipt'?(d.sigs=d.sigs||{},d):ensureCredit(d);
 async function shareCredit(d){
@@ -2733,7 +2734,7 @@ async function shareCredit(d){
   payload._attachN=(d.photos||[]).length+(d.files||[]).length;
   payload._roleSigs=Object.assign({},DB.roleSigs||{},{rd:lastRdSig()});   /* ลายเซ็นประจำตำแหน่งที่ล็อกไว้ (ฝ่ายวิจัยใช้ของบริษัทเสมอ) */
   delete payload.photos;delete payload.files;
-  const roles=rolesOf(d.type);
+  const roles=rolesOf(d);
   let id=d.sigDocId;
   try{
     if(!id){id=await sbRpc('create_doc_signature',{p_payload:payload,p_doc_no:d.no,p_doc_type:d.type||'credit',p_customer:d.customer||''});
@@ -2784,7 +2785,7 @@ async function shareCredit(d){
   m.querySelectorAll('.cp').forEach(b=>b.onclick=()=>{
     const t=m.querySelector(`textarea[data-k="${b.dataset.k}"]`);t.select();
     (navigator.clipboard?navigator.clipboard.writeText(t.value).catch(()=>document.execCommand('copy'))
-      :Promise.resolve(document.execCommand('copy'))).then(()=>toast('คัดลอกลิงก์ '+roleName(b.dataset.k,d.type)+' แล้ว'));});
+      :Promise.resolve(document.execCommand('copy'))).then(()=>toast('คัดลอกลิงก์ '+roleName(b.dataset.k,d)+' แล้ว'));});
   const close=()=>ov.remove();
   m.querySelector('.close').onclick=close;m.querySelector('#dn').onclick=close;
   ov.append(m);$('#layer').append(ov);
@@ -3055,8 +3056,8 @@ function customerSignView(row,id){
 /* หน้าจอผู้เซ็น (เปิดจากลิงก์) */
 function creditSignView(row,id,role){
   loadPrintFonts();
-  const type=row.doc_type||'credit',roles=rolesOf(type);
-  const d=ensureByType(Object.assign({},row.payload,{type,sigs:row.sigs||{}}));
+  const type=row.doc_type||'credit';
+  const d=ensureByType(Object.assign({},row.payload,{type,sigs:row.sigs||{}}));const roles=rolesOf(d);
   /* ใบขอตัวอย่าง: ดึงผลการพิจารณา/ข้อเสนอแนะที่ฝ่ายวิจัยส่งมา มาแสดงบนเอกสารด้วย
      (ข้อมูลในลิงก์ถูกบันทึกไว้ตั้งแต่ตอนสร้าง จึงยังไม่มีของที่กรอกทีหลัง) */
   if(type==='sample'&&d.sigs&&d.sigs.rd&&d.sigs.rd.note){
@@ -3076,17 +3077,18 @@ function creditSignView(row,id,role){
 
   const ov=el('<div class="prevov"></div>');
   const done=!!(row.sigs&&row.sigs[role]);
-  const title=type==='sample'?'ใบขอตัวอย่าง':type==='requirement'?'ใบข้อกำหนดในการส่งสินค้า'
+  const title=type==='memo'?'บันทึกข้อความ':type==='sample'?'ใบขอตัวอย่าง':type==='requirement'?'ใบข้อกำหนดในการส่งสินค้า'
     :type==='receipt'?'ใบกำกับภาษี/ใบส่งของ':type==='newcust'?'บันทึกรายชื่อลูกค้าใหม่':'ใบขอเครดิต';
   const subline=type==='credit'?`วงเงินขออนุมัติ ${d.approvedAmount?num(d.approvedAmount):'-'} บาท · เครดิต ${esc(d.creditDays||'-')} วัน`
     :type==='receipt'?`ยอดรวม ${num(d.amount||0)} บาท`
     :type==='sample'?esc(d.size||'-')
+    :type==='memo'?('เรื่อง '+esc(d.subject||'-'))
     :type==='newcust'?('ตัดยอด '+fmtDate(d.date)+' · '+(d.rows||[]).length+' ราย')
     :esc(d.workType||d.size||'-');
   ov.append(el(`<div style="max-width:210mm;margin:0 auto 18px;background:#fff;border-radius:14px;padding:18px 20px">
     <div style="font-size:19px;font-weight:700">${title} ${esc(d.no)}</div>
     <div class="mut">${d.customer?esc(d.customer)+' · ':''}${subline}</div>
-    <div style="margin-top:10px;font-size:15px">คุณกำลังเซ็นในฐานะ <b style="color:var(--blue-d)">${esc(roleName(role,type))}</b></div>
+    <div style="margin-top:10px;font-size:15px">คุณกำลังเซ็นในฐานะ <b style="color:var(--blue-d)">${esc(roleName(role,d))}</b></div>
     <div class="tiny" style="margin-top:6px">ลายเซ็นที่ครบแล้ว: ${roles.filter(r=>row.sigs&&row.sigs[r[0]]).map(r=>r[1]).join(' · ')||'ยังไม่มี'}</div>
     ${+d._attachN>0?`<div class="tiny" style="margin-top:4px">📎 มีเอกสารแนบ ${+d._attachN} ไฟล์ในระบบ (ดูได้ที่หน้าเอกสารในโปรแกรม)</div>`:''}</div>`));
   const fBase=safeFname(title)+'_'+safeFname(d.no);
@@ -3098,7 +3100,7 @@ function creditSignView(row,id,role){
     let cur={};try{cur=JSON.parse(row.sigs.rd.note||'{}')||{};}catch(e){}
     const CANS=['สามารถจัดทำผลิตภัณฑ์','ไม่สามารถจัดทำผลิตภัณฑ์ได้'];
     const eb=el(`<div style="max-width:210mm;margin:18px auto 0;background:#fff;border-radius:14px;padding:20px">
-      <div class="h3">แก้ไขผลการพิจารณา — ${esc(roleName(role,type))}</div>
+      <div class="h3">แก้ไขผลการพิจารณา — ${esc(roleName(role,d))}</div>
       <div class="tiny" style="margin-bottom:12px">เซ็นไว้แล้ว${row.sigs.rd.name?' โดย '+esc(row.sigs.rd.name):''}${row.sigs.rd.edited?' · แก้ไขล่าสุด '+esc(row.sigs.rd.edited):''} — แก้ไขแล้วกดบันทึก ลายเซ็นเดิมไม่เปลี่ยน</div>
       <div class="field" style="margin-bottom:14px"><label>ผลการพิจารณา <span class="rq">*</span></label>
         <div class="optrow" id="can">${CANS.map(o=>`<button type="button" class="opt ${cur.canMake===o?'on':''}" data-v="${esc(o)}"><span class="bx">${cur.canMake===o?'✓':''}</span>${esc(o)}</button>`).join('')}</div></div>
@@ -3119,7 +3121,7 @@ function creditSignView(row,id,role){
         if(!(res&&res.sigs&&res.sigs.rd&&res.sigs.rd.note===JSON.stringify(rd)))throw new Error('ฐานข้อมูลยังไม่ได้รับการแก้ไข');
         const now=new Date();
         signResultScreen({tone:'ok',title:'แก้ไขผลการพิจารณาแล้ว',sub:'ส่งกลับให้ฝ่ายขายเรียบร้อย',
-          time:hhmm(now),dateText:thaiFullDate(now),name:row.sigs.rd.name||'',role:roleName(role,type),
+          time:hhmm(now),dateText:thaiFullDate(now),name:row.sigs.rd.name||'',role:roleName(role,d),
           line3:title+' '+d.no+' · '+rd.canMake});
       }catch(e){sv.disabled=false;sv.textContent='บันทึกการแก้ไข';
         signSaveError(/could not find|schema cache|does not exist/i.test(e.message)?new Error('ระบบยังไม่รองรับการแก้ไข — แจ้งฝ่ายขายให้ผู้ดูแลรันไฟล์ supabase-setup-19.sql'):e);}
@@ -3134,7 +3136,7 @@ function creditSignView(row,id,role){
       title:s0.ok===false?'ท่านบันทึกไม่อนุมัติไปแล้ว':'ท่านเซ็นเอกสารนี้ไปแล้ว',
       sub:'ลายเซ็นถูกบันทึกเรียบร้อย ไม่ต้องเซ็นซ้ำ',
       time:hhmm(when),dateText:thaiFullDate(when),
-      name:s0.name||'',role:roleName(role,type),
+      name:s0.name||'',role:roleName(role,d),
       line3:title+' '+d.no+' · '+d.customer,
       save:{label:saveLabel(sheets.length),fn:()=>saveSheetsFile(sheets,fBase)}});
     return;
@@ -3143,7 +3145,7 @@ function creditSignView(row,id,role){
   const isRD=(type==='sample'&&role==='rd');
   const CAN=['สามารถจัดทำผลิตภัณฑ์','ไม่สามารถจัดทำผลิตภัณฑ์ได้'];
   const box=el(`<div style="max-width:210mm;margin:18px auto 0;background:#fff;border-radius:14px;padding:20px">
-    <div class="h3">ลายเซ็น — ${esc(roleName(role,type))}</div>
+    <div class="h3">ลายเซ็น — ${esc(roleName(role,d))}</div>
     <div class="field" style="margin-bottom:14px"><label>ชื่อผู้เซ็น</label><input id="an" placeholder="ชื่อ-นามสกุล"></div>
     ${isRD?`<div class="field" style="margin-bottom:14px">
         <label>ผลการพิจารณา <span class="rq">*</span></label>
@@ -3198,7 +3200,7 @@ function creditSignView(row,id,role){
       const mine=res&&res.sigs&&res.sigs[role];
       if(ok&&res&&res.already){
         bOk.disabled=bNo.disabled=false;bOk.textContent=locked?'บันทึกและส่งกลับ':'บันทึกลายเซ็น';
-        askConfirm('ตำแหน่งนี้มีผู้เซ็นไว้แล้ว','"'+roleName(role,type)+'" มีลายเซ็นของ '+((mine&&mine.name)||'ผู้อื่น')
+        askConfirm('ตำแหน่งนี้มีผู้เซ็นไว้แล้ว','"'+roleName(role,d)+'" มีลายเซ็นของ '+((mine&&mine.name)||'ผู้อื่น')
           +' อยู่แล้ว ระบบจึงไม่ได้บันทึกลายเซ็นนี้ซ้ำ — ถ้าต้องการเซ็นใหม่ ให้ฝ่ายขายลบลายเซ็นเดิมก่อน','ตกลง',()=>{});
         return;
       }
@@ -3219,7 +3221,7 @@ function creditSignView(row,id,role){
           :'ส่งกลับให้ฝ่ายขายเรียบร้อย'+(left>0?' · รออีก '+left+' ลายเซ็น':''),
         time:hhmm(now),dateText:thaiFullDate(now),
         name:box.querySelector('#an').value.trim(),
-        role:roleName(role,type),
+        role:roleName(role,d),
         line3:title+' '+d.no+' · '+d.customer+(rd&&rd.canMake?' · '+rd.canMake:''),
         save:{label:saveLabel(sheets.length),fn:()=>saveSignedLinkFile(id,fBase,type)}});
       applyCreditSigs(d.no,res.sigs,st,true,type);
@@ -3236,7 +3238,7 @@ async function pushLocalSig(d,role,sig){
   if(!d.sigDocId||!sbOn()){d.sigPending=true;return false;}
   try{
     await sbRpc('add_doc_signature',{p_id:d.sigDocId,p_role:role,p_name:sig.name||'',
-      p_sig:sig.img,p_ok:true,p_note:null,p_roles_required:rolesOf(d.type).map(r=>r[0])});
+      p_sig:sig.img,p_ok:true,p_note:null,p_roles_required:rolesOf(d).map(r=>r[0])});
     return true;
   }catch(e){d.sigPending=true;save();return false;}   /* ส่งไม่ขึ้นก็ยังมีในเครื่อง เดี๋ยวส่งซ้ำให้เอง */
 }
@@ -3250,7 +3252,7 @@ async function syncLocalSigs(d,cloudSigs){
     const s=d.sigs[k];
     if(!s||!s.img||cloud[k]||/^cust/.test(k))continue;
     if(d.type==='sample'&&k==='rd')continue;
-    if(!rolesOf(d.type).some(r=>r[0]===k))continue;
+    if(!rolesOf(d).some(r=>r[0]===k))continue;
     if(await pushLocalSig(d,k,s))n++;else fail=true;
   }
   if(!fail&&d.sigPending){delete d.sigPending;save();}
@@ -3305,7 +3307,7 @@ function applyCreditSigs(no,sigs,status,silent,type){
 const PEEK_ST={},SYNC_TRY={};
 async function checkCredit(d,silent){
   if(!d.sigDocId||!sbOn())return null;
-  const n=rolesOf(d.type).length;
+  const n=rolesOf(d).length;
   /* ตรวจอัตโนมัติ: ถามแค่สถานะกับจำนวนคนที่เซ็นแล้ว (ไม่กี่ไบต์)
      ถ้าไม่มีอะไรเพิ่ม ก็ไม่ต้องดึงเอกสารและรูปลายเซ็นทั้งหมดลงมา */
   if(silent){
@@ -3334,7 +3336,7 @@ async function checkCredit(d,silent){
     /* จำว่าใครกดไม่อนุมัติ ไว้แสดงในหน้าเอกสาร */
     if(row.status==='rejected'){d.rejectBy=row.reject_by||'';d.rejectNote=row.reject_note||'';}
     else if(d.rejectBy){delete d.rejectBy;}
-    const cntR=s=>rolesOf(d.type).filter(r=>s&&s[r[0]]).length;
+    const cntR=s=>rolesOf(d).filter(r=>s&&s[r[0]]).length;
     const before=cntR(d.sigs);
     await syncLocalSigs(d,row.sigs);
     applyCreditSigs(d.no,row.sigs,row.status,true,d.type);
@@ -7670,6 +7672,7 @@ function docFields(type){
   if(type==='credit')return creditFields();
   if(type==='sample')return sampleFields();
   if(type==='requirement')return requirementFields();
+  if(type==='memo')return memoFields();
   return base.concat([
     {key:'amount',label:money?'ยอดรวม (บาท)':'มูลค่าอ้างอิง (บาท)',type:'number',def:0,hint:money?'':'ไม่บังคับ'},
     {key:'note',label:'รายละเอียด',type:'textarea',full:true,ph:'ระบุสิ่งที่ลูกค้าต้องการ / เงื่อนไข'}]);
@@ -7688,7 +7691,10 @@ const SIGN_ROLES={
   newcust:[['sales','เจ้าหน้าที่ฝ่ายขาย'],['md','กรรมการผู้จัดการ']]
 };
 const CREDIT_ROLES=SIGN_ROLES.credit;
-const rolesOf=t=>SIGN_ROLES[t]||SIGN_ROLES.credit;
+/* บันทึกข้อความ (Memo): ผู้ลงนามกำหนดเองในแต่ละใบ (บรรทัดละ 1 คน) */
+const memoRoles=d=>{const seen=new Set();return String(d.signText||'').split('\n').map(x=>x.trim()).filter(Boolean)
+  .map(l=>{let k='m'+strHash(l).replace('.','_');while(seen.has(k))k+='x';seen.add(k);return [k,l];});};
+const rolesOf=t=>{if(t&&typeof t==='object'){if(t.type==='memo')return memoRoles(t);t=t.type;}return SIGN_ROLES[t]||SIGN_ROLES.credit;};
 const CONTACT_ROLES=['กรรมการผู้จัดการ','ผู้จัดการฝ่ายจัดซื้อ','เจ้าหน้าที่จัดซื้อ','เจ้าหน้าที่บัญชีการเงิน','อื่น ๆ (โปรดระบุตำแหน่ง)'];
 const CREDIT_DOCS=['ทะเบียนภาษีมูลค่าเพิ่ม ภ.พ. 20 , ภ.พ.09','หนังสือรับรองบริษัท (ไม่เกิน 3 เดือน)',
   'แผนที่ (สำหรับส่งสินค้า, รับเช็ค-วางบิล)','สำเนาบัตรประชาชนผู้มีอำนาจลงนาม','ระเบียบวางบิล / รับเช็ค'];
@@ -7782,6 +7788,50 @@ function sampleFields(){return [
   {key:'suggestion',label:'ข้อเสนอแนะ',type:'textarea',full:true},
   {key:'note',label:'บันทึกภายใน',type:'textarea',full:true}];}
 
+/* ---------- บันทึกข้อความ (Memo) ---------- */
+function memoFields(){return [
+  {group:'ข้อมูลเอกสาร'},
+  {key:'no',label:'เลขที่',req:true,def:nextNo('MEMO','memo')},
+  {key:'date',label:'วันที่',type:'date',def:today()},
+  {key:'status',label:'สถานะ',type:'select',options:Object.keys(DOC_ST),def:'ร่าง'},
+  {group:'หัวข้อบันทึก'},
+  {key:'subject',label:'เรื่อง',req:true,full:true},
+  {key:'attn',label:'เรียน',req:true,full:true,ph:'เช่น กรรมการผู้จัดการ'},
+  {key:'from',label:'จาก',full:true,def:meName(),ph:'ชื่อ / ฝ่าย ผู้ทำบันทึก'},
+  {key:'cc',label:'สำเนาถึง',full:true,hint:'ไม่บังคับ'},
+  {key:'customer',label:'ลูกค้าที่เกี่ยวข้อง',type:'combo',full:true,options:()=>allCustNames(),hint:'ไม่บังคับ'},
+  {key:'detail',label:'รายละเอียด',type:'textarea',full:true,req:true},
+  {group:'ผู้ลงนาม',sub:'พิมพ์บรรทัดละ 1 คน เรียงตามลำดับการเซ็น — เพิ่ม/ลบได้ตามต้องการ'},
+  {key:'signText',label:'ผู้ลงนาม (บรรทัดละ 1 คน)',type:'textarea',full:true,req:true,
+   def:'ผู้เสนอ (ฝ่ายขาย)\nหัวหน้าฝ่ายขาย\nกรรมการผู้จัดการ',ph:'เช่น\nผู้เสนอ (ฝ่ายขาย)\nผู้จัดการฝ่ายบัญชี\nกรรมการผู้จัดการ'}];}
+function memoSheet(d){
+  const co=DB.company||COMPANY,lg=logoSrc(),sg=d.sigs||{};
+  const logo=lg?`<img src="${imgSrc(lg)}">`:'';
+  const cert=certSrc()?`<img src="${imgSrc(certSrc())}">`:'';
+  const kv=(k,v)=>v?`<div style="display:flex;gap:10px;margin:2px 0"><b style="min-width:70px">${esc(k)}</b><span>${esc(v)}</span></div>`:'';
+  const signs=memoRoles(d).map(([k,label])=>`<div style="flex:0 0 31%;min-width:52mm">${sigCell(label,sg[k]&&sg[k].img?sg[k]:null)}</div>`).join('');
+  return el(`<div class="sheet">
+    <div class="sh-top">
+      <div class="sh-logo">${logo}</div>
+      <div class="sh-mid">
+        <div class="co-th">${esc(co.nameTh)}</div>
+        <div class="co-en">${esc(co.nameEn)}</div>
+        <div class="co-ad">${esc(co.address)}</div>
+        <div class="co-ad">${esc(co.phone)}</div>
+      </div>
+      <div class="sh-cert">${cert}</div>
+    </div>
+    <div class="sh-title">บันทึกข้อความ / MEMO</div>
+    <div style="display:flex;justify-content:space-between;gap:16px;margin-top:6px;font-size:13px">
+      <div style="flex:1">${kv('เรียน',d.attn)}${kv('จาก',d.from)}${kv('สำเนาถึง',d.cc)}</div>
+      <div>${kv('เลขที่',d.no)}${kv('วันที่',fmtShort(d.date))}</div>
+    </div>
+    <div style="font-size:13px;margin-top:4px">${kv('เรื่อง',d.subject)}</div>
+    <div style="border-top:1px solid #000;margin:8px 0 10px"></div>
+    <div style="white-space:pre-line;font-size:13px;line-height:1.75;flex:1;text-indent:0">${esc(d.detail||'')}</div>
+    <div class="sign" style="flex-wrap:wrap;justify-content:space-around;row-gap:8mm;padding-top:10mm">${signs}</div>
+  </div>`);
+}
 /* ---------- ใบข้อกำหนดลูกค้า (ข้อกำหนดในการส่งสินค้า) ---------- */
 function requirementFields(){return [
   {group:'ข้อมูลเอกสาร'},
@@ -8064,7 +8114,7 @@ const byNewest=(a,b)=>String(b.date||'').localeCompare(String(a.date||''))||Stri
 function pgDocuments(v){
   if(S.docOpen){const d=DB.docs.find(x=>x.id===S.docOpen);
     if(d)return d.type==='credit'?creditDetail(v,d)
-      :(d.type==='sample'||d.type==='requirement')?formDocDetail(v,d):quoteDetail(v,d);
+      :(d.type==='sample'||d.type==='requirement'||d.type==='memo')?formDocDetail(v,d):quoteDetail(v,d);
     S.docOpen=null;}
   const t=DOC_TYPES.find(x=>x[0]===S.docType);
   header('เอกสารการขาย',[t[1]]);
@@ -8081,7 +8131,7 @@ function pgDocuments(v){
     const doc=Object.assign({id:uid(),type:S.docType},d);
     if(doc.type==='quotation'){ensureQuote(doc);doc.amount=qtTotal(doc);}
     if(doc.type==='credit'){ensureCredit(doc);doc.amount=doc.approvedAmount||0;}
-    if(doc.type==='sample'||doc.type==='requirement'){ensureByType(doc);doc.amount=doc.amount||0;}
+    if(doc.type==='sample'||doc.type==='requirement'||doc.type==='memo'){ensureByType(doc);doc.amount=doc.amount||0;}
     const signed=autoSignSales(doc);      /* เติมลายเซ็นฝ่ายขายที่จำไว้ให้เลย */
     autoSignRd(doc);                      /* และลายเซ็นฝ่ายวิจัยที่บันทึกไว้ */
     if(doc.customer)adoptShared(doc.customer,'เพิ่มจากทะเบียนกลาง (สร้าง'+docTypeName(doc.type)+')');
@@ -8162,7 +8212,7 @@ function signCard(d,onSigned){
      ไม่งั้นผู้บริหารที่เปิดจากลิงก์จะเห็นช่องฝ่ายขายว่าง
      (ยกเว้นฝ่ายวิจัย ต้องปล่อยให้เขากดส่งเองพร้อมผลการพิจารณา) */
   if(d.sigDocId&&d.sigs&&d.sigs.sales)pushLocalSig(d,'sales',d.sigs.sales);
-  const roles=rolesOf(d.type),n=roles.filter(r=>(d.sigs||{})[r[0]]).length;
+  const roles=rolesOf(d),n=roles.filter(r=>(d.sigs||{})[r[0]]).length;
   const sg=el(`<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
     <div class="h3" style="margin:0">ลายเซ็นอนุมัติ</div>
     <span class="pill" style="background:${n===roles.length?'#dcfce7':'#fef3c7'};color:${n===roles.length?'#15803d':'#b45309'}">${n}/${roles.length} ลายเซ็น</span></div></div>`);
@@ -8204,10 +8254,10 @@ function signCard(d,onSigned){
 /* หน้ารายละเอียดกลาง สำหรับใบขอตัวอย่าง / ใบข้อกำหนดลูกค้า */
 function formDocDetail(v,d){
   ensureByType(d);
-  const isSample=d.type==='sample';
-  header(d.no,['เอกสารการขาย',isSample?'ใบขอตัวอย่าง':'ใบข้อกำหนดของลูกค้า']);
+  const isSample=d.type==='sample',isMemo=d.type==='memo';
+  header(d.no,['เอกสารการขาย',docTypeName(d.type)]);
   backBtn('กลับ',()=>go('documents',{docOpen:null}));
-  actionBtn('แก้ไขข้อมูล','edit',()=>openForm('แก้ไข '+d.no,isSample?sampleFields():requirementFields(),d,o=>{
+  actionBtn('แก้ไขข้อมูล','edit',()=>openForm('แก้ไข '+d.no,isMemo?memoFields():isSample?sampleFields():requirementFields(),d,o=>{
     Object.assign(d,o);save();render();toast('บันทึกแล้ว');},{wide:true,okLabel:'บันทึกการแก้ไข'}),'btn gh');
   actionBtn('ดูตัวอย่าง / พิมพ์','print',()=>printDocSheet(d));
 
@@ -8218,9 +8268,10 @@ function formDocDetail(v,d){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px">
       <div class="h3" style="margin:0">ข้อมูลเอกสาร</div>${pill(d.status,DOC_ST)}</div>
     <div class="grid g3">
-      ${fl('ลูกค้า',d.customer)}${fl('เอกสารเลขที่',d.no)}${fl('Rev.',d.rev)}
+      ${isMemo?'':fl('ลูกค้า',d.customer)}${fl('เอกสารเลขที่',d.no)}${isMemo?'':fl('Rev.',d.rev)}
       ${fl('วันที่',fmtDate(d.date))}
-      ${isSample?fl('ขนาดผลิตภัณฑ์',d.size)+fl('งานที่ต้องการ',d.workType)
+      ${isMemo?fl('เรื่อง',d.subject)+fl('เรียน',d.attn)+fl('จาก',d.from)+(d.cc?fl('สำเนาถึง',d.cc):'')+fl('ผู้ลงนาม',memoRoles(d).length+' คน')
+        :isSample?fl('ขนาดผลิตภัณฑ์',d.size)+fl('งานที่ต้องการ',d.workType)
         +fl('น้ำหนัก/'+(isHoodItem({name:d.size})?'ใบ':'ม้วน'),d.wPerRoll?d.wPerRoll+' กก.':'')+fl('จำนวน',d.rolls?d.rolls+(isHoodItem({name:d.size})?' ใบ':' ม้วน'):'')
         +fl('กำหนดส่ง',fmtDate(d.dueDate))+fl('ประเภทงาน',(d.kinds||[]).join(', '))
         +fl('ผลพิจารณา R&D',d.canMake)
@@ -8231,12 +8282,12 @@ function formDocDetail(v,d){
     </div></div>`));
   if(isSample&&d.special)left.append(el(`<div class="card pad"><div class="h3">ความต้องการพิเศษ</div>
     <div style="white-space:pre-line;font-size:14px">${esc(d.special)}</div></div>`));
-  if(!isSample&&d.detail)left.append(el(`<div class="card pad"><div class="h3">รายละเอียดเพิ่มเติม</div>
+  if(!isSample&&d.detail)left.append(el(`<div class="card pad"><div class="h3">${isMemo?'รายละเอียด':'รายละเอียดเพิ่มเติม'}</div>
     <div style="white-space:pre-line;font-size:14px">${esc(d.detail)}</div></div>`));
   wrap.append(left);
 
   const right=el('<div style="display:flex;flex-direction:column;gap:16px;align-self:start"></div>');
-  right.append(signCard(d,()=>{if(Object.keys(d.sigs).length===rolesOf(d.type).length)d.status='อนุมัติแล้ว';else d.status='รออนุมัติ';}));
+  right.append(signCard(d,()=>{if(Object.keys(d.sigs).length===rolesOf(d).length)d.status='อนุมัติแล้ว';else d.status='รออนุมัติ';}));
   const pv=el('<div class="card pad"><div class="h3">พิมพ์เอกสาร</div></div>');
   pv.append(el('<div class="tiny" style="margin-bottom:12px">พิมพ์ตามแบบฟอร์มบริษัท A4 พร้อมลายเซ็นที่เซ็นแล้ว</div>'));
   const b1=el(`<button class="btn blk">${svg('print','ic s')}ดูตัวอย่างก่อนพิมพ์</button>`);
