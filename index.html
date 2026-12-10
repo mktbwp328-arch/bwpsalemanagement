@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-06';
+const APP_VER='2569.12.10-07';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -1852,6 +1852,7 @@ function creditSheets(d){
 
     <div class="ln" style="margin-top:22px;font-size:11.5px">**รายละเอียดข้างต้นเป็นข้อมูลจำเป็นที่ต้องนำมาประกอบในการดำเนินงาน และเพื่อเป็นประโยชน์ต่อบริษัทฯและลูกค้า จึงขอความร่วมมือในการกรอกรายละเอียดให้ครบถ้วน**</div>
     <div style="border-bottom:1px solid #000;margin:12px 0 14px"></div>
+    <div style="margin:-6px 0 10px">วงเงินที่ขอ ${dots(d.requestAmount?num(d.requestAmount):'',140)} บาท</div>
     <div style="font-size:15px;font-weight:700;margin-bottom:10px">ส่วนของบริษัท ${esc(co.nameTh).replace('บริษัท ','')}</div>
 
     ${[[0,1],[2,3]].map(pair=>`<table class="apv">
@@ -2734,6 +2735,11 @@ async function shareCredit(d){
   payload._attachN=(d.photos||[]).length+(d.files||[]).length;
   payload._roleSigs=Object.assign({},DB.roleSigs||{},{rd:lastRdSig()});   /* ลายเซ็นประจำตำแหน่งที่ล็อกไว้ (ฝ่ายวิจัยใช้ของบริษัทเสมอ) */
   delete payload.photos;delete payload.files;
+  /* บันทึกข้อความ: รูปประกอบต้องติดไปกับลิงก์ (ผู้เซ็นเปิดที่เก็บไฟล์เองไม่ได้) */
+  if(d.type==='memo'&&(d.photos||[]).length){
+    payload.photos=[];for(const p of d.photos){let du=p.data||'';
+      if(!du&&p.path){try{du=await urlToDataUrl(await stSign(p.path));}catch(e){}}
+      if(du&&/^data:image\//.test(du))payload.photos.push({name:p.name||'',data:du});}}
   const roles=rolesOf(d);
   let id=d.sigDocId;
   try{
@@ -3079,7 +3085,7 @@ function creditSignView(row,id,role){
   const done=!!(row.sigs&&row.sigs[role]);
   const title=type==='memo'?'บันทึกข้อความ':type==='sample'?'ใบขอตัวอย่าง':type==='requirement'?'ใบข้อกำหนดในการส่งสินค้า'
     :type==='receipt'?'ใบกำกับภาษี/ใบส่งของ':type==='newcust'?'บันทึกรายชื่อลูกค้าใหม่':'ใบขอเครดิต';
-  const subline=type==='credit'?`วงเงินขออนุมัติ ${d.approvedAmount?num(d.approvedAmount):'-'} บาท · เครดิต ${esc(d.creditDays||'-')} วัน`
+  const subline=type==='credit'?`วงเงินที่ขอ ${d.requestAmount?num(d.requestAmount):'-'} บาท · วงเงินอนุมัติ ${d.approvedAmount?num(d.approvedAmount):'-'} บาท · เครดิต ${esc(d.creditDays||'-')} วัน`
     :type==='receipt'?`ยอดรวม ${num(d.amount||0)} บาท`
     :type==='sample'?esc(d.size||'-')
     :type==='memo'?('เรื่อง '+esc(d.subject||'-'))
@@ -7729,7 +7735,7 @@ function docFields(type){
 /* ---------- ใบขอเครดิต: ฟอร์มตามแบบฟอร์มบริษัท ---------- */
 const SIGN_ROLES={
   credit:[['sales','ผู้ขาย'],['salesMgr','ผู้จัดการฝ่ายขาย'],
-    ['accMgr','ผู้จัดการฝ่ายบัญชีและการเงิน'],['md','กรรมการผู้จัดการ']],
+    ['accMgr','ผู้จัดการบัญชี/ฝ่ายบัญชี'],['md','กรรมการผู้จัดการ/ประธานกรรมการ']],
   sample:[['sales','ผู้ร้องขอ (ฝ่ายขาย)'],['rd','ผู้รับเรื่อง (ฝ่ายวิจัยและพัฒนา)'],
     ['preApprove','ผู้อนุมัติเบื้องต้น (ผู้ช่วยกรรมการผู้จัดการ)'],['md','ผู้อนุมัติ (กรรมการผู้จัดการ)']],
   requirement:[['sales','เจ้าหน้าที่ฝ่ายขาย'],['salesMgr','หัวหน้าฝ่ายขาย'],
@@ -7753,6 +7759,7 @@ function creditFields(){return [
   {group:'ข้อมูลบริษัทลูกค้า',sub:'ข้อ 1 ในแบบฟอร์ม'},
   {key:'no',label:'เลขที่เอกสาร',req:true,def:nextNo('CRD','credit')},
   {key:'date',label:'วันที่',type:'date',def:today()},
+  {key:'requestAmount',label:'วงเงินที่ขอ (บาท)',type:'number',req:true},
   {key:'customer',label:'ชื่อบริษัท / ห้างหุ้นส่วน / ร้าน',req:true,full:true,type:'combo',
    options:()=>allCustNames(),ph:'พิมพ์ชื่อลูกค้า หรือเลือกจากรายการ',
    fill:{bizType:'biz',taxAddress:'address',tel:'phone',email:'email',taxId:'taxId',
@@ -7857,7 +7864,7 @@ function memoSheet(d){
   const cert=certSrc()?`<img src="${imgSrc(certSrc())}">`:'';
   const kv=(k,v)=>v?`<div style="display:flex;gap:10px;margin:2px 0"><b style="min-width:70px">${esc(k)}</b><span>${esc(v)}</span></div>`:'';
   const signs=memoRoles(d).map(([k,label])=>`<div style="flex:0 0 31%;min-width:52mm">${sigCell(label,sg[k]&&sg[k].img?sg[k]:null)}</div>`).join('');
-  return el(`<div class="sheet">
+  const sh=el(`<div class="sheet">
     <div class="sh-top">
       <div class="sh-logo">${logo}</div>
       <div class="sh-mid">
@@ -7874,9 +7881,12 @@ function memoSheet(d){
       <div>${kv('เลขที่',d.no)}${kv('วันที่',fmtShort(d.date))}</div>
     </div>
     <div style="border-top:1px solid #000;margin:8px 0 10px"></div>
-    <div style="white-space:pre-line;font-size:13px;line-height:1.75;flex:1;text-indent:0">${esc(d.detail||'')}</div>
+    <div style="white-space:pre-line;font-size:13px;line-height:1.75;text-indent:0">${esc(d.detail||'')}</div>
+    <div class="mph" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;flex:1;align-content:flex-start">${(d.photos||[]).map((p,i)=>`<img data-i="${i}" style="max-width:${(d.photos||[]).length>1?'48%':'100%'};max-height:${(d.photos||[]).length>2?'60mm':'110mm'};object-fit:contain;border:1px solid #ddd">`).join('')}</div>
     <div class="sign" style="flex-wrap:wrap;justify-content:space-around;row-gap:8mm;padding-top:10mm">${signs}</div>
   </div>`);
+  sh.querySelectorAll('.mph img').forEach(im=>paintImg(im,(d.photos||[])[+im.dataset.i]));
+  return sh;
 }
 /* ---------- ใบข้อกำหนดลูกค้า (ข้อกำหนดในการส่งสินค้า) ---------- */
 function requirementFields(){return [
@@ -8330,6 +8340,7 @@ function formDocDetail(v,d){
     <div style="white-space:pre-line;font-size:14px">${esc(d.special)}</div></div>`));
   if(!isSample&&d.detail)left.append(el(`<div class="card pad"><div class="h3">${isMemo?'รายละเอียด':'รายละเอียดเพิ่มเติม'}</div>
     <div style="white-space:pre-line;font-size:14px">${esc(d.detail)}</div></div>`));
+  if(isMemo)left.append(attachPanel(d,'รูปภาพประกอบรายละเอียด','รูปจะพิมพ์ต่อท้ายรายละเอียดในบันทึก และแสดงในลิงก์ให้เซ็น'));
   wrap.append(left);
 
   const right=el('<div style="display:flex;flex-direction:column;gap:16px;align-self:start"></div>');
@@ -8382,6 +8393,7 @@ function creditDetail(v,d){
       <div class="fl"><span>เอกสารครบ</span><b>${(d.docs5||[]).length}/5 รายการ · แนบไฟล์ ${(d.photos||[]).length+(d.files||[]).length}</b></div>
     </div>
     <div style="border-top:1px solid var(--bd2);margin-top:14px;padding-top:14px" class="grid g2">
+      <div class="fl"><span>วงเงินที่ขอ</span><b style="font-size:19px">${d.requestAmount?num(d.requestAmount)+' ฿':'-'}</b></div>
       <div class="fl"><span>วงเงินอนุมัติ</span><b style="font-size:19px;color:var(--blue-d)">${d.approvedAmount?num(d.approvedAmount)+' ฿':'ยังไม่กำหนด'}</b></div>
       <div class="fl"><span>เครดิต</span><b style="font-size:19px">${esc(d.creditDays||'-')} วัน</b></div>
     </div></div>`));
