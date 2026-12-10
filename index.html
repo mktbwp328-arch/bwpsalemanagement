@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-03';
+const APP_VER='2569.12.10-04';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -7727,7 +7727,9 @@ const SIGN_ROLES={
 };
 const CREDIT_ROLES=SIGN_ROLES.credit;
 /* บันทึกข้อความ (Memo): ผู้ลงนามกำหนดเองในแต่ละใบ (บรรทัดละ 1 คน) */
-const memoRoles=d=>{const seen=new Set();return String(d.signText||'').split('\n').map(x=>x.trim()).filter(Boolean)
+const MEMO_SIGNERS=['เจ้าหน้าที่ฝ่ายขาย','หัวหน้าฝ่ายขาย','ฝ่ายผลิตส่วนงานเป่า','ฝ่ายผลิตส่วนงานพิมพ์','ฝ่ายควบคุมคุณภาพ','ฝ่ายคลังสินค้า','ฝ่ายวางแผน','ฝ่ายขนส่ง','ผู้ช่วยกรรมการผู้จัดการ','กรรมการผู้จัดการ','ประธานกรรมการ'];
+/* ติ๊กเลือกผู้ลงนาม (signList) → เรียงตามลำดับในรายการ · ใบเก่าที่พิมพ์เอง (signText) ยังใช้ได้ */
+const memoRoles=d=>{const seen=new Set();return (Array.isArray(d.signList)?MEMO_SIGNERS.filter(x=>d.signList.includes(x)).concat(d.signList.filter(x=>!MEMO_SIGNERS.includes(x))):String(d.signText||'').split('\n')).map(x=>String(x).trim()).filter(Boolean)
   .map(l=>{let k='m'+strHash(l).replace('.','_');while(seen.has(k))k+='x';seen.add(k);return [k,l];});};
 const rolesOf=t=>{if(t&&typeof t==='object'){if(t.type==='memo')return memoRoles(t);t=t.type;}return SIGN_ROLES[t]||SIGN_ROLES.credit;};
 const CONTACT_ROLES=['กรรมการผู้จัดการ','ผู้จัดการฝ่ายจัดซื้อ','เจ้าหน้าที่จัดซื้อ','เจ้าหน้าที่บัญชีการเงิน','อื่น ๆ (โปรดระบุตำแหน่ง)'];
@@ -7833,10 +7835,8 @@ function memoFields(){return [
   {key:'subject',label:'เรื่อง',req:true,full:true},
   {key:'attn',label:'เรียน',req:true,full:true,ph:'เช่น กรรมการผู้จัดการ'},
   {key:'detail',label:'รายละเอียด',type:'textarea',full:true,req:true},
-  {group:'ผู้ลงนาม',sub:'เลือกตำแหน่งเรียงตามลำดับการเซ็น — กด "+ เพิ่มผู้ลงนาม" หรือ ✕ เพื่อลบ'},
-  {key:'signText',label:'ผู้ลงนาม',type:'signers',full:true,req:true,
-   options:['ผู้เสนอ (ฝ่ายขาย)','หัวหน้าฝ่ายขาย','ผู้จัดการฝ่ายขาย','ผู้จัดการฝ่ายบัญชีและการเงิน','ฝ่ายวิจัยและพัฒนา','ฝ่ายผลิต','ฝ่ายวางแผน','ฝ่ายควบคุมคุณภาพ','ฝ่ายคลังสินค้า','ฝ่ายขนส่ง','ฝ่ายจัดซื้อ','ฝ่ายบุคคล','ผู้ช่วยกรรมการผู้จัดการ','กรรมการผู้จัดการ'],
-   def:'ผู้เสนอ (ฝ่ายขาย)\nหัวหน้าฝ่ายขาย\nกรรมการผู้จัดการ',ph:'เช่น\nผู้เสนอ (ฝ่ายขาย)\nผู้จัดการฝ่ายบัญชี\nกรรมการผู้จัดการ'}];}
+  {group:'ผู้ลงนาม',sub:'ติ๊กเลือกผู้ที่ต้องเซ็น (เรียงตามลำดับในรายการ)'},
+  {key:'signList',label:'ผู้ที่ต้องเซ็น',type:'checks',full:true,options:MEMO_SIGNERS,def:['เจ้าหน้าที่ฝ่ายขาย','หัวหน้าฝ่ายขาย','กรรมการผู้จัดการ']}];}
 function memoSheet(d){
   const co=DB.company||COMPANY,lg=logoSrc(),sg=d.sigs||{};
   const logo=lg?`<img src="${imgSrc(lg)}">`:'';
