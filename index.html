@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-01';
+const APP_VER='2569.12.10-02';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -3094,6 +3094,23 @@ function creditSignView(row,id,role){
   const fBase=safeFname(title)+'_'+safeFname(d.no);
   ov.lastChild.append(saveImgBtn(()=>sheets,fBase,sheets.length));
   sheets.forEach(s=>ov.append(s));
+  /* บันทึกข้อความ: คนที่เปิดลิงก์ ส่งลิงก์ต่อให้ผู้ลงนามคนอื่นได้เลย */
+  if(type==='memo'){
+    const others=roles.filter(([k])=>k!==role&&!(row.sigs&&row.sigs[k]));
+    if(others.length){
+      const fw=el('<div style="max-width:210mm;margin:18px auto 0;background:#fff;border-radius:14px;padding:18px 20px"><div class="h3">ส่งลิงก์ให้ผู้ลงนามคนอื่น</div><div class="tiny" style="margin-bottom:8px">กดส่งหรือคัดลอกลิงก์ของแต่ละท่าน แล้วส่งทางไลน์ได้เลย</div></div>');
+      others.forEach(([k,label])=>{
+        const url=baseUrl()+'#s='+id+'&r='+k;
+        const r=el(`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #eef2f8">
+          <b style="flex:1;min-width:160px;font-size:14px">${esc(label)}</b>
+          <button class="btn sm sh">ส่งลิงก์</button><button class="btn gh sm cp">คัดลอกลิงก์</button></div>`);
+        r.querySelector('.cp').onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('คัดลอกลิงก์ '+label+' แล้ว')).catch(()=>prompt('คัดลอกลิงก์',url));};
+        r.querySelector('.sh').onclick=()=>{const t='บันทึกข้อความ '+(d.no||'')+' เรื่อง '+(d.subject||'')+' — เชิญเซ็นในฐานะ '+label;
+          if(navigator.share)navigator.share({title:t,text:t,url}).catch(()=>{});else r.querySelector('.cp').click();};
+        fw.append(r);});
+      ov.append(fw);
+    }
+  }
 
   /* ใบขอตัวอย่าง: ฝ่ายวิจัยเซ็นแล้ว เปิดลิงก์เดิมเพื่อแก้ไขผลการพิจารณา/ข้อเสนอแนะได้ (ลายเซ็นเดิมคงไว้) */
   if(done&&type==='sample'&&role==='rd'&&row.sigs.rd.ok!==false&&row.status!=='rejected'){
@@ -7797,9 +7814,6 @@ function memoFields(){return [
   {group:'หัวข้อบันทึก'},
   {key:'subject',label:'เรื่อง',req:true,full:true},
   {key:'attn',label:'เรียน',req:true,full:true,ph:'เช่น กรรมการผู้จัดการ'},
-  {key:'from',label:'จาก',full:true,def:meName(),ph:'ชื่อ / ฝ่าย ผู้ทำบันทึก'},
-  {key:'cc',label:'สำเนาถึง',full:true,hint:'ไม่บังคับ'},
-  {key:'customer',label:'ลูกค้าที่เกี่ยวข้อง',type:'combo',full:true,options:()=>allCustNames(),hint:'ไม่บังคับ'},
   {key:'detail',label:'รายละเอียด',type:'textarea',full:true,req:true},
   {group:'ผู้ลงนาม',sub:'พิมพ์บรรทัดละ 1 คน เรียงตามลำดับการเซ็น — เพิ่ม/ลบได้ตามต้องการ'},
   {key:'signText',label:'ผู้ลงนาม (บรรทัดละ 1 คน)',type:'textarea',full:true,req:true,
@@ -7823,10 +7837,9 @@ function memoSheet(d){
     </div>
     <div class="sh-title">บันทึกข้อความ / MEMO</div>
     <div style="display:flex;justify-content:space-between;gap:16px;margin-top:6px;font-size:13px">
-      <div style="flex:1">${kv('เรียน',d.attn)}${kv('จาก',d.from)}${kv('สำเนาถึง',d.cc)}</div>
+      <div style="flex:1">${kv('เรื่อง',d.subject)}${kv('เรียน',d.attn)}</div>
       <div>${kv('เลขที่',d.no)}${kv('วันที่',fmtShort(d.date))}</div>
     </div>
-    <div style="font-size:13px;margin-top:4px">${kv('เรื่อง',d.subject)}</div>
     <div style="border-top:1px solid #000;margin:8px 0 10px"></div>
     <div style="white-space:pre-line;font-size:13px;line-height:1.75;flex:1;text-indent:0">${esc(d.detail||'')}</div>
     <div class="sign" style="flex-wrap:wrap;justify-content:space-around;row-gap:8mm;padding-top:10mm">${signs}</div>
@@ -8270,7 +8283,7 @@ function formDocDetail(v,d){
     <div class="grid g3">
       ${isMemo?'':fl('ลูกค้า',d.customer)}${fl('เอกสารเลขที่',d.no)}${isMemo?'':fl('Rev.',d.rev)}
       ${fl('วันที่',fmtDate(d.date))}
-      ${isMemo?fl('เรื่อง',d.subject)+fl('เรียน',d.attn)+fl('จาก',d.from)+(d.cc?fl('สำเนาถึง',d.cc):'')+fl('ผู้ลงนาม',memoRoles(d).length+' คน')
+      ${isMemo?fl('เรื่อง',d.subject)+fl('เรียน',d.attn)+fl('ผู้ลงนาม',memoRoles(d).length+' คน')
         :isSample?fl('ขนาดผลิตภัณฑ์',d.size)+fl('งานที่ต้องการ',d.workType)
         +fl('น้ำหนัก/'+(isHoodItem({name:d.size})?'ใบ':'ม้วน'),d.wPerRoll?d.wPerRoll+' กก.':'')+fl('จำนวน',d.rolls?d.rolls+(isHoodItem({name:d.size})?' ใบ':' ม้วน'):'')
         +fl('กำหนดส่ง',fmtDate(d.dueDate))+fl('ประเภทงาน',(d.kinds||[]).join(', '))
