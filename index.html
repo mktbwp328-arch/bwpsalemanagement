@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-11';
+const APP_VER='2569.12.10-12';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -4754,14 +4754,23 @@ function openForm(title,fields,values,onSubmit,opts){
       /* เลือกลูกค้าแล้วดึงข้อมูลจากทะเบียนลูกค้ามาเติมให้ ไม่ต้องพิมพ์ซ้ำ */
       if(f.fill){
         const apply=()=>{
-          const c=(DB.customers||[]).find(x=>x.name===inp.value.trim());
-          if(!c)return;
+          const nm=inp.value.trim();if(!nm)return;
+          /* ลูกค้าของเรา หรือจากทะเบียนลูกค้ากลาง */
+          const c=(DB.customers||[]).find(x=>x.name===nm)||findCustomer(nm)
+            ||(typeof scLoose==='function'&&scLoose().get(custKey(nm)))||null;
           let n=0;
-          Object.keys(f.fill).forEach(dst=>{
+          if(c)Object.keys(f.fill).forEach(dst=>{
             const el2=ff.querySelector('[name="'+dst+'"]');
             const val=c[f.fill[dst]];
             if(el2&&val&&!String(el2.value||'').trim()){el2.value=val;n++;}
           });
+          /* เอกสารชนิดเดียวกันที่เคยทำให้ลูกค้ารายนี้ → เติมช่องที่ยังว่างจากใบล่าสุด (แฟกซ์ สาขา ที่อยู่วางบิล ผู้มีอำนาจลงนาม ฯลฯ) */
+          if(f.fillPrev){const k=custKey(nm);
+            const prev=(DB.docs||[]).filter(x=>x.type===f.fillPrev&&custKey(x.customer)===k).sort(byNewest)[0];
+            if(prev)ff.querySelectorAll('input[name],textarea[name]').forEach(el2=>{
+              const key=el2.getAttribute('name');if(['no','date','customer'].includes(key))return;
+              const val=prev[key];if(val!=null&&val!==''&&typeof val!=='object'&&!String(el2.value||'').trim()&&el2.type!=='file'){el2.value=val;n++;}});}
+          if(!c&&!n)return;
           if(n)toast('ดึงข้อมูลลูกค้ามาให้ '+n+' ช่อง');
         };
         inp.addEventListener('change',apply);
@@ -7799,7 +7808,7 @@ function creditFields(){return [
   {key:'customer',label:'ชื่อบริษัท / ห้างหุ้นส่วน / ร้าน',req:true,full:true,type:'combo',
    options:()=>allCustNames(),ph:'พิมพ์ชื่อลูกค้า หรือเลือกจากรายการ',
    fill:{bizType:'biz',taxAddress:'address',tel:'phone',email:'email',taxId:'taxId',
-         shipAddress:'shipTo',shipTel:'phone'},
+         shipAddress:'shipTo',shipTel:'phone',billAddress:'address'},fillPrev:'credit',
    hint:'เลือกลูกค้าแล้ว ระบบจะดึงที่อยู่ เบอร์โทร อีเมล และเลขผู้เสียภาษี มาให้อัตโนมัติ'},
   {key:'bizType',label:'ประกอบธุรกิจประเภท'},
   {key:'custType',label:'ประเภทลูกค้า',type:'radio',options:['ใช้เอง','ผู้ขาย (นำไปจำหน่าย)']},
