@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.10-12';
+const APP_VER='2569.12.22-01';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -7884,6 +7884,7 @@ function sampleFields(){return [
   {key:'machine',label:'4.3 เครื่องจักรที่ลูกค้าใช้ในการทำงาน',full:true},
   {key:'special',label:'4.4 รายละเอียดความต้องการพิเศษเชิงเทคนิคและคุณภาพ',type:'textarea',full:true,
     ph:'เช่น ลูกค้าต้องการฟิล์มขนาด 56 x 55 ที่มีเนื้อมากกว่าเดิม'},
+  {key:'attach',type:'uploads',label:'แนบรูป / ไฟล์ (เช่น รูปตัวอย่างสินค้า แบบงาน)',hint:'JPG, PNG, PDF · รูปจะถูกย่อขนาดอัตโนมัติ'},
   {group:'ผลการพิจารณา (ฝ่ายวิจัยและพัฒนา)'},
   {key:'canMake',label:'ผลการพิจารณา',type:'radio',full:true,options:['สามารถจัดทำผลิตภัณฑ์','ไม่สามารถจัดทำผลิตภัณฑ์ได้']},
   {key:'suggestion',label:'ข้อเสนอแนะ',type:'textarea',full:true},
@@ -8372,7 +8373,7 @@ function formDocDetail(v,d){
   const isSample=d.type==='sample',isMemo=d.type==='memo';
   header(d.no,['เอกสารการขาย',docTypeName(d.type)]);
   backBtn('กลับ',()=>go('documents',{docOpen:null}));
-  actionBtn('แก้ไขข้อมูล','edit',()=>openForm('แก้ไข '+d.no,isMemo?memoFields():isSample?sampleFields():requirementFields(),isMemo?Object.assign({},d,{attach:{images:d.photos||[],files:d.files||[]}}):d,o=>{
+  actionBtn('แก้ไขข้อมูล','edit',()=>openForm('แก้ไข '+d.no,isMemo?memoFields():isSample?sampleFields():requirementFields(),(isMemo||isSample)?Object.assign({},d,{attach:{images:d.photos||[],files:d.files||[]}}):d,o=>{
     if(o.attach){d.photos=o.attach.images||[];d.files=o.attach.files||[];delete o.attach;}
     Object.assign(d,o);save();render();toast('บันทึกแล้ว');},{wide:true,okLabel:'บันทึกการแก้ไข'}),'btn gh');
   actionBtn('ดูตัวอย่าง / พิมพ์','print',()=>printDocSheet(d));
@@ -8400,6 +8401,7 @@ function formDocDetail(v,d){
     <div style="white-space:pre-line;font-size:14px">${esc(d.special)}</div></div>`));
   if(!isSample&&d.detail)left.append(el(`<div class="card pad"><div class="h3">${isMemo?'รายละเอียด':'รายละเอียดเพิ่มเติม'}</div>
     <div style="white-space:pre-line;font-size:14px">${esc(d.detail)}</div></div>`));
+  if(!isMemo)left.append(attachPanel(d,'รูปภาพและไฟล์แนบ','เช่น รูปตัวอย่างสินค้าจากลูกค้า แบบงาน หรือสเปกที่ลูกค้าส่งมา'));
   if(isMemo)left.append(attachPanel(d,'รูปภาพประกอบรายละเอียด','รูปจะพิมพ์ต่อท้ายรายละเอียดในบันทึก และแสดงในลิงก์ให้เซ็น'));
   wrap.append(left);
 
