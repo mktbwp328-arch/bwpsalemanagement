@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.22-01';
+const APP_VER='2569.12.22-02';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -2735,7 +2735,7 @@ async function shareCredit(d){
   payload._roleSigs=Object.assign({},DB.roleSigs||{},{rd:lastRdSig()});   /* ลายเซ็นประจำตำแหน่งที่ล็อกไว้ (ฝ่ายวิจัยใช้ของบริษัทเสมอ) */
   delete payload.photos;delete payload.files;
   /* บันทึกข้อความ: รูปประกอบต้องติดไปกับลิงก์ (ผู้เซ็นเปิดที่เก็บไฟล์เองไม่ได้) */
-  if(d.type==='memo'&&(d.photos||[]).length){
+  if(['memo','sample','requirement'].includes(d.type)&&(d.photos||[]).length){
     payload.photos=[];for(const p of d.photos){let du=p.data||'';
       if(!du&&p.path){try{du=await urlToDataUrl(await stSign(p.path));}catch(e){}}
       if(du&&/^data:image\//.test(du))payload.photos.push({name:p.name||'',data:du});}}
@@ -3109,6 +3109,12 @@ function creditSignView(row,id,role){
   const fBase=safeFname(title)+'_'+safeFname(d.no);
   ov.lastChild.append(saveImgBtn(()=>sheets,fBase,sheets.length));
   sheets.forEach(s=>ov.append(s));
+  /* รูปที่แนบมากับเอกสาร (ใบขอตัวอย่าง/ใบข้อกำหนด) ให้ผู้เซ็นเห็นด้วย */
+  if(type!=='memo'&&(d.photos||[]).length){
+    const pb=el('<div style="max-width:210mm;margin:18px auto 0;background:#fff;border-radius:14px;padding:18px 20px"><div class="h3">รูปที่แนบมา ('+d.photos.length+')</div><div class="tiny" style="margin-bottom:10px">แตะที่รูปเพื่อดูขนาดเต็ม</div><div style="display:flex;flex-wrap:wrap;gap:10px"></div></div>');
+    const g=pb.lastChild;d.photos.forEach(p=>{const src=imgSrc(p.data||'');if(!src)return;const a=el('<a target="_blank" rel="noopener"><img style="width:160px;height:160px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0"></a>');a.querySelector('img').src=src;a.onclick=e=>{e.preventDefault();const w=window.open();if(w)w.document.write('<img src="'+src+'" style="max-width:100%">');};g.append(a);});
+    ov.append(pb);
+  }
   /* บันทึกข้อความ: คนที่เปิดลิงก์ ส่งลิงก์ต่อให้ผู้ลงนามคนอื่นได้เลย */
   if(type==='memo'){
     const others=roles.filter(([k])=>k!==role&&!(row.sigs&&row.sigs[k]));
