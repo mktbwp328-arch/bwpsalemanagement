@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.24-01';
+const APP_VER='2569.12.24-02';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -4399,15 +4399,27 @@ const isHoodItem=it=>categoryOf(it&&it.name,it&&it.code)==='ถุงคลุ�
      ด้านบน       (กว้าง+2) × (ยาว+2) × (หนา+5) × 0.921 ÷ 10,000,000
      ด้านข้าง      (กว้าง+2) × (สูง+2) × (หนา+5) × 0.921 × 2 ÷ 10,000,000
                  + (ยาว+2)  × (สูง+2) × (หนา+5) × 0.921 × 2 ÷ 10,000,000
-   กรณีกว้างเท่ากับยาว สองบรรทัดด้านข้างจะเท่ากับ (กว้าง+2)×(สูง+2)×4 ตามสูตรเดิมพอดี */
+   ถ้า กว้าง/ยาว/สูง มีคู่ใดเท่ากัน ใช้สูตรบริษัท: ด้านข้าง = (ด้านที่เท่ากัน+2) × (ด้านที่เหลือ+2) × 4
+     เช่น 100x120x120 หนา 50 → หลังคา 102×122 + ด้านข้าง 102×122×4 = 0.315 กก. */
 const HOOD_ADD_CM=2,HOOD_ADD_MIC=5;
+/* คู่ที่เท่ากันของถุงคลุม → {a,b: ชื่อด้านที่คูณกัน, k: พื้นที่ด้านข้างก่อน ×4} · ไม่มีคู่เท่ากัน = null */
+function hoodPair(w,l,h){
+  if(!(w>0&&l>0&&h>0))return null;
+  const A=HOOD_ADD_CM;
+  if(w===l)return {a:'กว้าง',b:'สูง',k:(w+A)*(h+A)};
+  if(l===h)return {a:'กว้าง',b:'ยาว',k:(w+A)*(l+A)};
+  if(w===h)return {a:'กว้าง',b:'ยาว',k:(w+A)*(l+A)};
+  return null;
+}
 function pieceKg(it,hood){
   const w=+it.w||0,l=+it.l||0,t=+it.t||0,h=+it.h||0;
   if(hood){
     if(!(w>0&&l>0&&h>0&&t>0))return 0;
     const W=w+HOOD_ADD_CM,L=l+HOOD_ADD_CM,H=h+HOOD_ADD_CM,T=t+HOOD_ADD_MIC;
     const top=W*L*T*FILM_DENS/10000000;
-    const sides=W*H*T*FILM_DENS*2/10000000+L*H*T*FILM_DENS*2/10000000;
+    const pr=hoodPair(w,l,h);
+    const sides=pr?pr.k*T*FILM_DENS*4/10000000
+      :W*H*T*FILM_DENS*2/10000000+L*H*T*FILM_DENS*2/10000000;
     return top+sides;
   }
   if(!(w>0&&l>0&&t>0))return 0;
@@ -4496,10 +4508,11 @@ function itemsEditor(initial,opts){
         h:r.querySelector('.ithgt').value,t:r.querySelector('.itthk').value});
       /* ความสูงใช้เฉพาะถุงคลุมพาเลท */
       r.querySelector('.ithwrap').style.display=hood?'':'none';
-      /* กว้าง = ยาว: ด้านข้างทั้ง 4 ด้านเท่ากัน แสดงสูตรแบบ ×4 (ผลเท่ากับสูตรเต็ม) */
-      const pd=hood?parseDims(nm):{},hw=+r.querySelector('.itw').value||pd.w||0,hl=+r.querySelector('.itlen').value||pd.l||0;
-      r.querySelector('.itkghint').textContent=hood&&hw>0&&hw===hl
-        ?'ถุงคลุมพาเลท (กว้าง = ยาว): ด้านบน (กว้าง+2)×(ยาว+2) + ด้านข้าง (กว้าง+2)×(สูง+2)×4 แล้ว ×(หนา+5)×0.921÷10,000,000 · หน่วยซม./ไมครอน'
+      /* มีด้านคู่ใดเท่ากัน → แสดงสูตรแบบ ×4 */
+      const pd=hood?parseDims(nm):{},dv=(c,k)=>+r.querySelector(c).value||pd[k]||0;
+      const pr=hood?hoodPair(dv('.itw','w'),dv('.itlen','l'),dv('.ithgt','h')):null;
+      r.querySelector('.itkghint').textContent=pr
+        ?'ถุงคลุมพาเลท (มีด้านที่เท่ากัน): หลังคา (กว้าง+2)×(ยาว+2) + ด้านข้าง ('+pr.a+'+2)×('+pr.b+'+2)×4 แล้ว ×(หนา+5)×0.921÷10,000,000 · หน่วยซม./ไมครอน'
         :hood
         ?'ถุงคลุมพาเลท: ด้านบน (กว้าง+2)×(ยาว+2) + ด้านข้าง (กว้าง+2)×(สูง+2)×2 + (ยาว+2)×(สูง+2)×2 แล้ว ×(หนา+5)×0.921÷10,000,000 · หน่วยซม./ไมครอน'
         :'คำนวณน้ำหนักจาก กว้าง × ยาว × หนา × 0.921 ÷ 10,000,000 · ถ้าชื่อสินค้ามีขนาดอยู่แล้ว (เช่น 15 mic x 50 cm x 1800 m) ระบบเติมให้เอง แก้ทับได้ · หน่วย กก. ไม่ต้องใส่';
