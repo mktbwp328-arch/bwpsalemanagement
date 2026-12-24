@@ -560,7 +560,7 @@ html,body,.sheet,.sheet *{-webkit-text-size-adjust:100% !important;text-size-adj
    แก้โปรแกรมทุกครั้งให้เปลี่ยนเลขนี้ — เครื่องที่เปิดเวอร์ชันเก่าค้างไว้จะอัปเดตเองอัตโนมัติ
    อัปเดตเฉพาะตอนที่ปลอดภัย: ไม่มีหน้าต่าง/ฟอร์มเปิดอยู่ ไม่ได้พิมพ์อะไรค้าง และบันทึกขึ้นคลาวด์ครบแล้ว
    (ถ้ายังไม่ปลอดภัย จะรอแล้วลองใหม่เรื่อย ๆ — งานที่กำลังทำไม่หาย) */
-const APP_VER='2569.12.22-02';
+const APP_VER='2569.12.24-01';
 let NEW_VER=null,updTimer=null;
 function safeToReload(){
   if(typeof saveBusy!=='undefined'&&saveBusy)return false;
@@ -4496,7 +4496,11 @@ function itemsEditor(initial,opts){
         h:r.querySelector('.ithgt').value,t:r.querySelector('.itthk').value});
       /* ความสูงใช้เฉพาะถุงคลุมพาเลท */
       r.querySelector('.ithwrap').style.display=hood?'':'none';
-      r.querySelector('.itkghint').textContent=hood
+      /* กว้าง = ยาว: ด้านข้างทั้ง 4 ด้านเท่ากัน แสดงสูตรแบบ ×4 (ผลเท่ากับสูตรเต็ม) */
+      const pd=hood?parseDims(nm):{},hw=+r.querySelector('.itw').value||pd.w||0,hl=+r.querySelector('.itlen').value||pd.l||0;
+      r.querySelector('.itkghint').textContent=hood&&hw>0&&hw===hl
+        ?'ถุงคลุมพาเลท (กว้าง = ยาว): ด้านบน (กว้าง+2)×(ยาว+2) + ด้านข้าง (กว้าง+2)×(สูง+2)×4 แล้ว ×(หนา+5)×0.921÷10,000,000 · หน่วยซม./ไมครอน'
+        :hood
         ?'ถุงคลุมพาเลท: ด้านบน (กว้าง+2)×(ยาว+2) + ด้านข้าง (กว้าง+2)×(สูง+2)×2 + (ยาว+2)×(สูง+2)×2 แล้ว ×(หนา+5)×0.921÷10,000,000 · หน่วยซม./ไมครอน'
         :'คำนวณน้ำหนักจาก กว้าง × ยาว × หนา × 0.921 ÷ 10,000,000 · ถ้าชื่อสินค้ามีขนาดอยู่แล้ว (เช่น 15 mic x 50 cm x 1800 m) ระบบเติมให้เอง แก้ทับได้ · หน่วย กก. ไม่ต้องใส่';
       const kgEl=r.querySelector('.itkg');
